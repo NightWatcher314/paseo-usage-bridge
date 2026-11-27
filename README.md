@@ -73,24 +73,31 @@ Usage Bridge executes every regular executable file in `scriptsDir` (default: `~
   - `PASEO_USAGE_SCOPE=global` (or `session`)
   - `PASEO_USAGE_SCRIPTS_DIR=<resolved absolute path>`
 
-### Custom card titles (header directives)
+### Custom card titles & icons (header directives)
 
-Paseo renders each registered Usage Source's `label` as the bold card title, and each account's `label` in the card footer. Usage Bridge reads optional comment directives from the first 40 lines of each script (`#` or `//`):
+Paseo renders each registered Usage Source's `label` and `icon` at the top of every card, and each account's `label` in the card footer. Usage Bridge reads optional comment directives from the first 40 lines of each script (`#` or `//`):
 
 ```bash
 #!/usr/bin/env bash
 # @name: My Relay
+# @icon: claude
 ```
 
-If a single script monitors multiple distinct providers and you want separate bold card titles for each:
+If a single script monitors multiple distinct providers and you want separate bold card titles and icons for each:
 
 ```python
 #!/usr/bin/env python3
-# @source: claude | Team Pool · Claude
-# @source: chatgpt | Team Pool · ChatGPT
+# @source: claude | Team Pool · Claude | claude
+# @source: chatgpt | Team Pool · ChatGPT | openai
 ```
 
-Then tag each entry in `accounts[]` with `"source": "claude"` or `"source": "chatgpt"`. Without directives, the filename stem is automatically humanized (e.g. `my-relay.sh` → `My Relay`). After adding or renaming a directive, run `paseo plugin reload usage-bridge` so Paseo updates the registered source title.
+Then tag each entry in `accounts[]` with `"source": "claude"` or `"source": "chatgpt"`. Without directives, the filename stem is automatically humanized (e.g. `my-relay.sh` → `My Relay`).
+
+**Icon options (`@icon` or 3rd field of `@source`)**:
+- **Built-in presets**: `bridge` (default), `claude` (`anthropic`), `openai` (`chatgpt` / `codex`), `gemini` (`google`), `deepseek`, `server` (`pool`), `cloud` (`relay`), `coins` (`balance`), `bolt` (`zap`), `terminal` (`script`).
+- **Custom local `.svg` file**: pass a relative path (`./logo.svg`), `~/...`, or absolute path — or simply drop a sibling `<script-name>.svg` next to your script (e.g. `my-relay.svg` next to `my-relay.sh`). Custom SVGs are validated against Paseo's SVG security rules (single `<svg>`, ≤ 64 KiB, no `<script>`/`<style>`/`<foreignObject>`/external `href`) and safely staged automatically.
+
+After adding or changing `@name` / `@icon` / `@source` directives, run `paseo plugin reload usage-bridge` so Paseo updates the registered source metadata.
 
 ### Output JSON format
 

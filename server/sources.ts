@@ -1,9 +1,26 @@
-import { accessSync, constants as fsConstants, openSync, readSync, closeSync, readdirSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  accessSync,
+  closeSync,
+  constants as fsConstants,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { scriptStem } from "./normalize";
 
 const HEADER_READ_BYTES = 4096;
 const MAX_HEADER_LINES = 40;
+const MAX_SVG_BYTES = 64 * 1024;
+const CUSTOM_ICONS_DIR = ".custom-icons";
 
 const IGNORED_SUFFIXES = [
   ".disabled",
@@ -15,11 +32,30 @@ const IGNORED_SUFFIXES = [
   ".yaml",
   ".yml",
   ".env",
+  ".svg",
   "~",
 ];
 
-const BUILTIN_ICONS: Record<string, string> = {
+export const BUILTIN_ICON_PRESETS: Readonly<Record<string, string>> = {
   bridge: "assets/icon.svg",
+  claude: "assets/icons/claude.svg",
+  anthropic: "assets/icons/claude.svg",
+  openai: "assets/icons/openai.svg",
+  chatgpt: "assets/icons/openai.svg",
+  codex: "assets/icons/openai.svg",
+  gemini: "assets/icons/gemini.svg",
+  google: "assets/icons/gemini.svg",
+  deepseek: "assets/icons/deepseek.svg",
+  server: "assets/icons/server.svg",
+  pool: "assets/icons/server.svg",
+  cloud: "assets/icons/cloud.svg",
+  relay: "assets/icons/cloud.svg",
+  coins: "assets/icons/coins.svg",
+  balance: "assets/icons/coins.svg",
+  bolt: "assets/icons/bolt.svg",
+  zap: "assets/icons/bolt.svg",
+  terminal: "assets/icons/terminal.svg",
+  script: "assets/icons/terminal.svg",
 };
 
 export interface ScriptSourceSpec {
@@ -61,25 +97,180 @@ export function humanizeScriptName(scriptName: string): string {
   return words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
-function resolveIconPreset(preset?: string): string {
-  if (!preset) return BUILTIN_ICONS.bridge;
-  const key = preset.trim().toLowerCase();
-  return BUILTIN_ICONS[key] ?? BUILTIN_ICONS.bridge;
+/**
+ * Validates that an SVG meets Paseo's strict Usage Source icon rules:
+ * single <svg> document <= 64 KiB, no <script>/<style>/<foreignObject>,
+ * no event-handler attributes, no javascript: URLs, and only local # hrefs.
+ */
+export function validateSafeSvg(svgText: string): { ok: true } | { ok: false; reason: string } {
+  const byteLen = Buffer.byteLength(svgText, "utf8");
+  if (byteLen === 0) {
+    return { ok: false, reason: "SVG file is empty" };
+  }
+  if (byteLen > MAX_SVG_BYTES) {
+    return { ok: false, reason: `SVG exceeds 64 KiB (${byteLen} bytes)` };
+  }
+
+  const stripped = svgText.replace(/<!--[\s\S]*?-->/g, "").trim();
+  const svgOpenMatches = stripped.match(/<svg[\s>]/gi) ?? [];
+  if (svgOpenMatches.length !== 1 || !/<\/svg>\s*$/i.test(stripped)) {
+    return { ok: false, reason: "Must contain exactly one <svg> root element" };
+  }
+  if (/<(script|style|foreignObject)[\s>]/i.test(stripped)) {
+    return { ok: false, reason: "Contains disallowed <script>, <style>, or <foreignObject>" };
+  }
+  if (/\son[a-z]+\s*=/i.test(stripped)) {
+    return { ok: false, reason: "Contains inline event-handler attributes" };
+  }
+  if (/javascript\s*:/i.test(stripped)) {
+    return { ok: false, reason: "Contains javascript: URL" };
+  }
+
+  const hrefRe = /\b(?:xlink:)?href\s*=\s*["']([^"']+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = hrefRe.exec(stripped)) !== null) {
+    if (!match[1].trim().startsWith("#")) {
+      return { ok: false, reason: `External href "${match[1]}" is not allowed` };
+    }
+  }
+
+  return { ok: true };
+}
+
+export function resolvePluginRootDir(startDir?: string): string | null {
+  const candidates: string[] = [];
+  if (startDir) candidates.push(path.resolve(startDir));
+  candidates.push(process.cwd());
+  try {
+    candidates.push(path.dirname(fileURLToPath(import.meta.url)));
+  } catch {
+    // ignore
+  }
+
+  for (const base of candidates) {
+    let cur = base;
+    for (let depth = 0; depth < 6; depth += 1) {
+      if (existsSync(path.join(cur, "paseo-plugin.json"))) {
+        return cur;
+      }
+      const parent = path.dirname(cur);
+      if (parent === cur) break;
+      cur = parent;
+    }
+  }
+  return null;
+}
+
+function expandCustomIconPath(rawPath: string, scriptsDir: string): string {
+  const trimmed = rawPath.trim();
+  if (trimmed === "~") return os.homedir();
+  if (trimmed.startsWith("~/")) return path.join(os.homedir(), trimmed.slice(2));
+  if (path.isAbsolute(trimmed)) return trimmed;
+  return path.resolve(scriptsDir, trimmed);
+}
+
+function stageCustomSvgIcon(
+  sourceFilePath: string,
+  pluginRootDir: string | null,
+): string | null {
+  if (!pluginRootDir) return null;
+
+  let svgText: string;
+  try {
+    const info = statSync(sourceFilePath);
+    if (!info.isFile() || info.size > MAX_SVG_BYTES) return null;
+    svgText = readFileSync(sourceFilePath, "utf8");
+  } catch {
+    return null;
+  }
+
+  const check = validateSafeSvg(svgText);
+  if (!check.ok) {
+    console.warn(`[usage-bridge] Skipping custom SVG ${sourceFilePath}: ${check.reason}`);
+    return null;
+  }
+
+  const hash = createHash("sha256").update(svgText).digest("hex").slice(0, 16);
+  const relPath = `${CUSTOM_ICONS_DIR}/${hash}.svg`;
+  const targetDir = path.join(pluginRootDir, CUSTOM_ICONS_DIR);
+  const targetFile = path.join(pluginRootDir, relPath);
+
+  try {
+    mkdirSync(targetDir, { recursive: true });
+    if (!existsSync(targetFile)) {
+      writeFileSync(targetFile, svgText, "utf8");
+    }
+    return relPath;
+  } catch (error) {
+    console.warn(
+      `[usage-bridge] Could not stage custom SVG into ${targetDir}: ${error instanceof Error ? error.message : String(error)}`,
+    );
+    return null;
+  }
+}
+
+export interface IconResolveContext {
+  scriptsDir?: string;
+  scriptName: string;
+  pluginRootDir?: string | null;
+}
+
+export function resolveIconSpec(rawSpec: string | undefined, ctx: IconResolveContext): string {
+  if (rawSpec) {
+    const trimmed = rawSpec.trim();
+    const presetKey = trimmed.toLowerCase();
+    if (BUILTIN_ICON_PRESETS[presetKey]) {
+      return BUILTIN_ICON_PRESETS[presetKey];
+    }
+
+    const looksLikeFile =
+      trimmed.endsWith(".svg") ||
+      trimmed.startsWith("./") ||
+      trimmed.startsWith("../") ||
+      trimmed.startsWith("~/") ||
+      trimmed.startsWith("/");
+    if (looksLikeFile && ctx.scriptsDir) {
+      const absPath = expandCustomIconPath(trimmed, ctx.scriptsDir);
+      const staged = stageCustomSvgIcon(absPath, ctx.pluginRootDir ?? null);
+      if (staged) return staged;
+    }
+  }
+
+  // Auto-discover sibling <scriptStem>.svg inside scriptsDir when no explicit @icon is given.
+  if (!rawSpec && ctx.scriptsDir) {
+    const siblingSvg = path.join(ctx.scriptsDir, `${scriptStem(ctx.scriptName)}.svg`);
+    if (existsSync(siblingSvg)) {
+      const staged = stageCustomSvgIcon(siblingSvg, ctx.pluginRootDir ?? null);
+      if (staged) return staged;
+    }
+  }
+
+  return BUILTIN_ICON_PRESETS.bridge;
 }
 
 /**
  * Parses optional header metadata comments from the top of an executable script:
  *   # @name: RoamAI
- *   # @source: claude | TokenAPI · Claude
- *   # @source: chatgpt | TokenAPI · ChatGPT
- * Both `#` and `//` comment prefixes are accepted, as well as `@usage-bridge-name` / `@usage-bridge-source`.
+ *   # @icon: claude                 (or ./roamai.svg or /path/to/logo.svg)
+ *   # @source: claude | TokenAPI · Claude | claude
+ *   # @source: chatgpt | TokenAPI · ChatGPT | openai
+ * Both `#` and `//` comment prefixes are accepted, as well as `@usage-bridge-*` forms.
  */
-export function parseScriptSourceSpecs(scriptName: string, headerText: string): ScriptSourceSpec[] {
+export function parseScriptSourceSpecs(
+  scriptName: string,
+  headerText: string,
+  options?: { scriptsDir?: string; pluginRootDir?: string | null },
+): ScriptSourceSpec[] {
   const lines = headerText.split(/\r?\n/).slice(0, MAX_HEADER_LINES);
   const stemSlug = slugifyId(scriptStem(scriptName));
+  const iconCtx: IconResolveContext = {
+    scriptName,
+    scriptsDir: options?.scriptsDir,
+    pluginRootDir: options?.pluginRootDir,
+  };
 
   let defaultName: string | null = null;
-  let defaultIcon = BUILTIN_ICONS.bridge;
+  let defaultIconSpec: string | undefined;
   const multiSources: Array<{ key: string; label: string; icon?: string }> = [];
 
   for (const rawLine of lines) {
@@ -94,7 +285,7 @@ export function parseScriptSourceSpecs(scriptName: string, headerText: string): 
     if (directive === "name" || directive === "usage-bridge-name") {
       defaultName = value.slice(0, 80);
     } else if (directive === "icon" || directive === "usage-bridge-icon") {
-      defaultIcon = resolveIconPreset(value);
+      defaultIconSpec = value;
     } else if (directive === "source" || directive === "usage-bridge-source") {
       const parts = value.split("|").map((p) => p.trim()).filter(Boolean);
       if (parts.length >= 2) {
@@ -108,13 +299,15 @@ export function parseScriptSourceSpecs(scriptName: string, headerText: string): 
     }
   }
 
+  const resolvedDefaultIcon = resolveIconSpec(defaultIconSpec, iconCtx);
+
   if (multiSources.length > 0) {
     return multiSources.map((src) => ({
       sourceId: `ub-${stemSlug}-${slugifyId(src.key)}`,
       scriptName,
       matchSource: src.key,
       label: src.label,
-      icon: resolveIconPreset(src.icon) ?? defaultIcon,
+      icon: src.icon ? resolveIconSpec(src.icon, iconCtx) : resolvedDefaultIcon,
     }));
   }
 
@@ -124,7 +317,7 @@ export function parseScriptSourceSpecs(scriptName: string, headerText: string): 
       scriptName,
       matchSource: null,
       label: defaultName ?? humanizeScriptName(scriptName),
-      icon: defaultIcon,
+      icon: resolvedDefaultIcon,
     },
   ];
 }
@@ -135,7 +328,6 @@ function readHeaderTextSync(filePath: string): string {
     fd = openSync(filePath, "r");
     const buf = Buffer.alloc(HEADER_READ_BYTES);
     const bytesRead = readSync(fd, buf, 0, HEADER_READ_BYTES, 0);
-    // Ignore binary executables containing NUL bytes in their header.
     const slice = buf.subarray(0, bytesRead);
     if (slice.includes(0)) return "";
     return slice.toString("utf8");
@@ -152,7 +344,10 @@ function readHeaderTextSync(filePath: string): string {
   }
 }
 
-export function discoverScriptSourcesSync(scriptsDir: string): {
+export function discoverScriptSourcesSync(
+  scriptsDir: string,
+  pluginRootDir?: string | null,
+): {
   specs: ScriptSourceSpec[];
   registeredScripts: Set<string>;
 } {
@@ -165,6 +360,7 @@ export function discoverScriptSourcesSync(scriptsDir: string): {
 
   entries.sort((a, b) => a.localeCompare(b));
 
+  const resolvedPluginRoot = pluginRootDir ?? resolvePluginRootDir();
   const specs: ScriptSourceSpec[] = [];
   const registeredScripts = new Set<string>();
   const seenSourceIds = new Set<string>();
@@ -181,7 +377,10 @@ export function discoverScriptSourcesSync(scriptsDir: string): {
     }
 
     const headerText = readHeaderTextSync(fullPath);
-    const scriptSpecs = parseScriptSourceSpecs(name, headerText);
+    const scriptSpecs = parseScriptSourceSpecs(name, headerText, {
+      scriptsDir,
+      pluginRootDir: resolvedPluginRoot,
+    });
     registeredScripts.add(name);
 
     for (const spec of scriptSpecs) {

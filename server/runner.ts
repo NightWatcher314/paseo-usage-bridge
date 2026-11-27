@@ -16,7 +16,7 @@ import {
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
 const MAX_CONCURRENCY = 6;
 
-const IGNORED_SUFFIXES = [".disabled", ".bak", ".tmp", ".md", ".txt", ".json", ".yaml", ".yml", ".env", "~"];
+const IGNORED_SUFFIXES = [".disabled", ".bak", ".tmp", ".md", ".txt", ".json", ".yaml", ".yml", ".env", ".svg", "~"];
 
 export interface ScriptFile {
   name: string;

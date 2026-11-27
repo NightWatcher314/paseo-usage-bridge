@@ -24,6 +24,7 @@
     "LICENSE",
     "assets/icon.png",
     "assets/icon.svg",
+    "assets/icons/",
     "examples/",
     "index.client.tsx",
     "index.server.ts",

@@ -2,7 +2,7 @@ Usage Bridge connects local executable scripts to Paseo's native Usage view so y
 
 ## How it works
 
-Usage Bridge scans a configured directory (default `~/.config/paseo-usage-scripts`) for regular executable files and registers a dedicated Paseo usage source for each discovered script (using optional `# @name:` or multi-title `# @source:` header comments, or a humanized filename), plus a fallback source that immediately picks up newly added scripts before a reload. Hidden dotfiles, documentation files, and files ending in `.disabled` or `.env` are skipped.
+Usage Bridge scans a configured directory (default `~/.config/paseo-usage-scripts`) for regular executable files and registers a dedicated Paseo usage source for each discovered script (using optional `# @name:`, `# @icon:`, or multi-title `# @source:` header comments, or a humanized filename and sibling `.svg` icon), plus a fallback source that immediately picks up newly added scripts before a reload. Hidden dotfiles, documentation files, `.svg` assets, and files ending in `.disabled` or `.env` are skipped.
 
 When Paseo queries usage, the plugin executes each script with a bounded timeout, validates its JSON stdout, and normalizes windows, balances, and details into Paseo usage reports. A single script may return either one account object or an `accounts` array so one upstream request can populate multiple cards. A short in-memory batch cache prevents duplicate script runs during multi-account fetches, and an optional fallback retains the previous successful reading with a stale notice if a script fails transiently.
 

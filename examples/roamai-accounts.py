@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 # @name: RoamAI
+# @icon: claude
 """RoamAI Usage Bridge script.
 
 Queries RoamAI's management endpoints:
