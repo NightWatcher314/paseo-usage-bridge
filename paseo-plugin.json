@@ -1,0 +1,15 @@
+{
+  "id": "usage-bridge",
+  "name": "Usage Bridge",
+  "icon": "assets/icon.png",
+  "description": "Bridge any executable script into Paseo Usage — drop a script that prints JSON to monitor quotas, rolling windows, and balances from any relay, provider, or custom API.",
+  "translations": {
+    "zh-CN": {
+      "name": "用量桥",
+      "description": "将任意本地脚本接入 Paseo 用量面板——放入输出约定 JSON 的脚本，即可统一监控各类中转站、多账号与自建 API 的周期配额与余额。"
+    }
+  },
+  "requirements": {
+    "paseo": ">=0.16.0"
+  }
+}

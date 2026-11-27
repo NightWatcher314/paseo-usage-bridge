@@ -1,0 +1,49 @@
+{
+  "name": "paseo-usage-bridge",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Bridge any executable script into Paseo Usage — drop a script that prints JSON to monitor quotas, rolling windows, and balances from any relay, provider, or custom API.",
+  "license": "MIT",
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "usage",
+    "quota",
+    "monitoring",
+    "scripts"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NightWatcher314/paseo-usage-bridge"
+  },
+  "files": [
+    "paseo-plugin.json",
+    "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "README.md",
+    "LICENSE",
+    "assets/icon.png",
+    "assets/icon.svg",
+    "examples/",
+    "index.client.tsx",
+    "index.server.ts",
+    "client/",
+    "server/",
+    "shared/"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --import tsx --test tests/*.test.ts"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.17.4",
+    "@tanstack/react-query": "^5.90.11",
+    "@types/node": "^24.10.0",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "zod": "^4.4.3"
+  }
+}
