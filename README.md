@@ -5,54 +5,118 @@
 <h1 align="center">Usage Bridge for Paseo</h1>
 
 <p align="center">
-  <strong>Drop any executable script into a folder — track any relay, multi-account pool, or custom API right inside Paseo Usage.</strong>
+  <strong>Drop any executable script into a folder — monitor any AI relay, multi-account pool, or custom API right inside Paseo Usage.</strong>
+</p>
+
+<p align="center">
+  English · <a href="README.zh-CN.md">简体中文</a>
 </p>
 
 ---
 
 ## Why Usage Bridge?
 
-Paseo's native Usage view gives you progress bars, reset countdowns, balances, sidebar pins, and `paseo usage ls --json` — but writing a full Paseo plugin for every private relay, team proxy, or niche AI provider is overkill.
+Paseo's built-in Usage modal gives you progress bars, reset countdowns, burn-rate estimates, credit balances, sidebar pins, and `paseo usage ls --json` — but writing and publishing a dedicated Paseo plugin for every private relay, team gateway, or niche provider is unnecessary overhead.
 
-**Usage Bridge** registers a single universal `registerUsageSource` adapter that scans a local directory for executable scripts (`bash`, `python`, `node`, Go binaries — anything with `chmod +x`) and maps their JSON stdout directly into native Paseo Usage cards.
+**Usage Bridge** connects any local executable script (`bash`, `python`, `node`, Go/Rust binaries — anything with `chmod +x`) directly to Paseo's native Usage system. Print a small JSON object to `stdout`, and Paseo renders it like a first-party usage source.
 
 ### Highlights
 
-- **Custom card titles per script** — Each script gets its own bold card title in Paseo Usage (from `# @name: My Relay`, multi-title `# @source: key | Title`, or automatically humanized from its filename).
-- **Drop-in discovery** — Newly dropped executable scripts in `~/.config/paseo-usage-scripts/` appear immediately via the fallback source, and take on their own card title after `paseo plugin reload usage-bridge`.
-- **Single- and multi-account scripts** — One script can emit a single account or an `accounts[]` array (ideal for relays or account pools so one HTTP request populates multiple cards).
-- **Zero duplicate fetches** — A short per-script batch cache shares `discover()` results across Paseo's per-account `fetch()` calls.
-- **Transient failure resilience** — Optionally retains the last good reading with a stale warning badge when an upstream endpoint hiccups.
-- **Built-in Settings & live tester** — Configure the scripts directory, timeout, cache TTL, and test every script right inside **Settings → Plugins → Usage Bridge**.
-- **Privacy-first** — Scripts load their own credentials from env vars or `0600` dotfiles (dotfiles are ignored by the scanner). Account keys are automatically sanitized and never expose raw emails or secrets.
+- **Custom card titles & icons** — Give each script its own bold card title and vector icon via `# @name:` / `# @icon:` / `# @source:` comments, pick from 10 built-in icon presets, or drop your own `.svg` file.
+- **Zero-boilerplate drop-in workflow** — Place an executable script in `~/.config/paseo-usage-scripts/` and it appears immediately via the fallback source; run `paseo plugin reload usage-bridge` to promote new scripts to their own top-level card titles.
+- **Single-account & multi-account pools** — One script can emit a single account or an `accounts[]` array, so one API request can populate multiple cards.
+- **Zero duplicate API calls** — A per-script batch cache shares `discover()` output across Paseo's per-account `fetch()` calls and multi-source cards.
+- **Resilient to transient upstream errors** — Optionally keeps the last successful snapshot with a stale warning badge when an upstream endpoint hiccups.
+- **Built-in Settings & live tester** — Configure the scripts directory, timeout, and cache TTL, and test every script live inside **Settings → Plugins → Usage Bridge**.
+- **Privacy-first** — Scripts read their own secrets from env vars or `0600` dotfiles (dotfiles are ignored by the scanner). Account keys are automatically sanitized and never leak emails or credentials.
 
 ---
 
-## Quickstart
+## Installation
 
-### 1. Install the plugin
-
-From a local checkout or Git repository:
+### From Paseo Plugin Registry
 
 ```bash
-paseo plugin add /absolute/path/to/paseo-usage-bridge
-# or from GitHub
+paseo plugin add nightwatcher314/usage-bridge
+```
+
+### Directly from GitHub
+
+```bash
 paseo plugin add git:NightWatcher314/paseo-usage-bridge
 ```
 
-Make sure Usage is enabled on your Paseo host (**Settings → Host → Usage**).
+### From Paseo App UI
 
-### 2. Drop in an executable script
+Open **Settings → Plugins → Plugin source**, paste `nightwatcher314/usage-bridge` (or `https://github.com/NightWatcher314/paseo-usage-bridge`), and click **Install plugin**.
+
+> **Prerequisite:** Requires Paseo **0.16.0+** with **Usage enabled** on the target host (**Settings → your host → Usage**).
+
+---
+
+## Quickstart (2 Minutes)
+
+### 1. Create the scripts folder and add a script
 
 ```bash
 mkdir -p ~/.config/paseo-usage-scripts
-cp examples/minimal-shell.sh ~/.config/paseo-usage-scripts/my-relay.sh
+cat > ~/.config/paseo-usage-scripts/my-relay.sh <<'EOF'
+#!/usr/bin/env bash
+# @name: My Relay
+# @icon: cloud
+set -euo pipefail
+
+cat <<'JSON'
+{
+  "key": "my-relay-main",
+  "label": "Main Account",
+  "planLabel": "Pro",
+  "windows": [
+    {
+      "id": "five-hour",
+      "label": "5-hour",
+      "shortLabel": "5h",
+      "usedPct": 24,
+      "durationSeconds": 18000,
+      "summary": true
+    },
+    {
+      "id": "seven-day",
+      "label": "7-day",
+      "shortLabel": "7d",
+      "usedPct": 41,
+      "durationSeconds": 604800,
+      "summary": true
+    }
+  ],
+  "balances": [
+    {
+      "id": "credits",
+      "label": "Balance",
+      "remaining": 48.5,
+      "unit": "usd"
+    }
+  ],
+  "details": [
+    { "id": "status", "label": "Status", "value": "online", "tone": "ok" }
+  ]
+}
+JSON
+EOF
 chmod +x ~/.config/paseo-usage-scripts/my-relay.sh
 ```
 
+### 2. Reload to register its custom title & icon
+
+```bash
+paseo plugin reload usage-bridge
+```
+
+*(Note: even without reloading, the script works immediately under the fallback `Usage Bridge` card title. Reloading promotes it to `My Relay` with the `cloud` icon.)*
+
 ### 3. Verify
 
-Open the Paseo Usage modal (or **Settings → Plugins → Usage Bridge → Test scripts**), or run:
+Open the **Usage** modal in Paseo (or **Settings → Plugins → Usage Bridge → Test scripts**), or check via CLI:
 
 ```bash
 paseo usage ls --refresh
@@ -60,126 +124,182 @@ paseo usage ls --refresh
 
 ---
 
-## Script Protocol
+## Custom Card Titles & Icons
 
-Usage Bridge executes every regular executable file in `scriptsDir` (default: `~/.config/paseo-usage-scripts`).
+Paseo renders each registered Usage Source's `label` and `icon` at the top of every card, `planLabel` in the header pill, and `account.label` in the card footer.
 
-### Discovery rules
+Usage Bridge reads optional comment directives (`#` or `//`) from the first 40 lines of each script:
 
-- Files must be regular files (or symlinks to regular files) with execute permission (`chmod +x`).
-- Hidden files (`.env`, `.roamai.env`), `README*`, and files ending in `.disabled`, `.bak`, `.tmp`, `.md`, `.txt`, `.json`, `.yaml`, `.yml`, `.env`, or `~` are automatically skipped.
-- Environment variables passed to each script:
+### Single-title script
+
+```python
+#!/usr/bin/env python3
+# @name: RoamAI
+# @icon: claude
+```
+
+If `@name:` is omitted, Usage Bridge automatically humanizes the filename (for example, `01-my-relay.sh` → `My Relay`).
+
+### Multi-title script (one script → multiple card headers)
+
+If a single API endpoint returns quotas for multiple distinct providers and you want separate top-level titles and icons:
+
+```python
+#!/usr/bin/env python3
+# @source: claude | My Gateway · Claude | claude
+# @source: chatgpt | My Gateway · ChatGPT | openai
+```
+
+Then tag each object in `accounts[]` with `"source": "claude"` or `"source": "chatgpt"`. Usage Bridge still executes the script only **once** per refresh thanks to the shared batch cache.
+
+### Icon options
+
+You can pass either a **built-in preset** or a **local `.svg` file** to `@icon:` (or as the 3rd field of `@source:`):
+
+| Preset | Aliases | Visual |
+| --- | --- | --- |
+| `bridge` *(default)* | — | Emerald-to-cyan gauge arch + `>_` |
+| `claude` | `anthropic` | Terracotta starburst |
+| `openai` | `chatgpt`, `codex` | Emerald geometric hexagon |
+| `gemini` | `google` | Blue-violet 4-point star |
+| `deepseek` | — | Ocean blue wave/fin |
+| `server` | `pool` | Cyan stacked server nodes |
+| `cloud` | `relay` | Sky blue cloud |
+| `coins` | `balance` | Amber credit coin |
+| `bolt` | `zap` | Orange lightning bolt |
+| `terminal` | `script` | Emerald terminal window |
+
+**Custom local `.svg` files:**
+- Explicit path: `# @icon: ./logo.svg` (relative to the scripts directory), `# @icon: ~/icons/logo.svg`, or an absolute path.
+- Auto-discovery: omit `@icon:` and place a sibling `<script-stem>.svg` right next to your script (e.g. `my-relay.svg` next to `my-relay.sh`).
+- Validation: custom SVGs must follow Paseo's icon safety rules — a single `<svg>` document ≤ 64 KiB with no `<script>`, `<style>`, `<foreignObject>`, inline `on*=` attributes, `javascript:` URLs, or external `href` references. Valid SVGs are staged automatically into `.custom-icons/` inside the plugin directory; invalid SVGs fall back cleanly to the default icon.
+
+> After adding or editing `@name`, `@icon`, or `@source` directives, run `paseo plugin reload usage-bridge` to apply the updated header metadata.
+
+---
+
+## Complete Script Protocol Reference
+
+### Discovery & execution rules
+
+- **Directory:** Configured in **Settings → Plugins → Usage Bridge** (default `~/.config/paseo-usage-scripts`, supports `~` expansion).
+- **Eligibility:** Non-recursive scan of regular files (or symlinks to regular files) with execute permission (`chmod +x`).
+- **Automatically skipped:** Hidden dotfiles (`.roamai.env`, `.DS_Store`), `README*`, and files ending in `.disabled`, `.bak`, `.tmp`, `.md`, `.txt`, `.json`, `.yaml`, `.yml`, `.env`, `.svg`, or `~`.
+- **Execution:** Invoked directly via `execFile` (no shell interpolation), up to 6 scripts concurrently, subject to the configured timeout (2–19s, default 15s; safely below Paseo's 20s fetch limit).
+- **Environment variables injected:**
   - `PASEO_USAGE_BRIDGE=1`
   - `PASEO_USAGE_SCOPE=global` (or `session`)
   - `PASEO_USAGE_SCRIPTS_DIR=<resolved absolute path>`
 
-### Custom card titles & icons (header directives)
+### Output JSON shapes
 
-Paseo renders each registered Usage Source's `label` and `icon` at the top of every card, and each account's `label` in the card footer. Usage Bridge reads optional comment directives from the first 40 lines of each script (`#` or `//`):
+Write UTF-8 JSON to `stdout` and exit `0`.
 
-```bash
-#!/usr/bin/env bash
-# @name: My Relay
-# @icon: claude
-```
+1. **Multi-account envelope:** `{ "accounts": [ { ...Account }, { ...Account } ] }`
+2. **Single-account shorthand:** `{ ...Account }`
 
-If a single script monitors multiple distinct providers and you want separate bold card titles and icons for each:
+### Account fields
 
-```python
-#!/usr/bin/env python3
-# @source: claude | Team Pool · Claude | claude
-# @source: chatgpt | Team Pool · ChatGPT | openai
-```
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `key` | `string` | No | Stable account ID. Defaults to script filename stem. Automatically sanitized/hashed to Paseo's `[A-Za-z0-9._-]{1,128}` constraint; emails are never kept verbatim. |
+| `label` | `string` | No | Account label shown in the card footer (e.g. `aws-max1`, `Claude Pool`). |
+| `source` | `string` | No | Matches the key of a `# @source: <key> \| <Title>` directive for multi-title scripts. |
+| `provider` | `string` | No | Optional Paseo provider ID (e.g. `claude`, `codex`, `pi`). Matching accounts also appear in that provider's per-agent usage popover. |
+| `harness` | `string` | No | Optional owning service/harness name (e.g. `RoamAI`, `NewAPI`). |
+| `planLabel` | `string` | No | Short badge shown next to the card title (e.g. `Max`, `Pro`, `3/3 online`). |
+| `status` | `string` | No | `"available"` (default), `"unavailable"` (requires `problem`), or `"error"` (with `error`). |
+| `observedAt` | `string` | No | ISO-8601 timestamp when the reading was originally sampled. |
+| `windows` | `Window[]` | No | Quota progress bars (see below). |
+| `balances` | `Balance[]` | No | Credit / currency / request / token balances (see below). |
+| `details` | `Detail[]` | No | Key-value detail rows (see below). Keep labels concise for narrow mobile screens. |
+| `problem` | `Problem` | Only if `unavailable` | `{ kind: "expired", expiresAt, refreshedBy? }`, `{ kind: "rejected", status, refreshedBy? }`, or `{ kind: "no_quota", detail }`. |
+| `error` | `string` | Only if `error` | Human-readable error message. |
 
-Then tag each entry in `accounts[]` with `"source": "claude"` or `"source": "chatgpt"`. Without directives, the filename stem is automatically humanized (e.g. `my-relay.sh` → `My Relay`).
+### Window fields (`windows[]`)
 
-**Icon options (`@icon` or 3rd field of `@source`)**:
-- **Built-in presets**: `bridge` (default), `claude` (`anthropic`), `openai` (`chatgpt` / `codex`), `gemini` (`google`), `deepseek`, `server` (`pool`), `cloud` (`relay`), `coins` (`balance`), `bolt` (`zap`), `terminal` (`script`).
-- **Custom local `.svg` file**: pass a relative path (`./logo.svg`), `~/...`, or absolute path — or simply drop a sibling `<script-name>.svg` next to your script (e.g. `my-relay.svg` next to `my-relay.sh`). Custom SVGs are validated against Paseo's SVG security rules (single `<svg>`, ≤ 64 KiB, no `<script>`/`<style>`/`<foreignObject>`/external `href`) and safely staged automatically.
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Stable window ID (e.g. `five-hour`, `seven-day`, `fable-7d`). |
+| `label` | `string` | Yes | Display name shown above the progress bar (e.g. `5-hour`, `7-day`). |
+| `shortLabel` | `string` | No | Compact label for sidebar pins (e.g. `5h`, `7d`, `Fable`). |
+| `usedPct` | `number \| null` | No* | Percentage consumed (`0`–`100`). If `remainingPct` is omitted, Usage Bridge computes `100 - usedPct`. |
+| `remainingPct` | `number \| null` | No* | Percentage remaining (`0`–`100`). If `usedPct` is omitted, Usage Bridge computes `100 - remainingPct`. |
+| `durationSeconds` | `number` | No | Full window length in seconds (e.g. `18000` for 5h, `604800` for 7d). Enables Paseo's burn-rate / exhaustion forecast. |
+| `resetsAt` | `string \| null` | No | ISO-8601 UTC reset timestamp (e.g. `"2026-11-27T14:30:00Z"`). |
+| `summary` | `boolean` | No | Set `true` to pin this window by default until the user customizes pins. |
+| `tone` | `string` | No | `"default"`, `"ok"`, `"warning"`, or `"danger"`. Derived automatically from `usedPct` when omitted. |
 
-After adding or changing `@name` / `@icon` / `@source` directives, run `paseo plugin reload usage-bridge` so Paseo updates the registered source metadata.
+### Balance fields (`balances[]`)
 
-### Output JSON format
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Stable balance ID. |
+| `label` | `string` | Yes | Display label (e.g. `Workspace balance`). |
+| `unit` | `string` | Yes | `"usd"`, `"credits"`, `"requests"`, or `"tokens"`. |
+| `remaining` | `number \| null` | No | Remaining balance. |
+| `used` | `number \| null` | No | Amount spent. |
+| `limit` | `number \| null` | No | Total budget/limit. |
+| `resetsAt` | `string \| null` | No | Optional ISO-8601 reset timestamp. |
+| `tone` | `string` | No | Derived automatically when omitted. |
 
-A script writes UTF-8 JSON to `stdout` and exits `0`. Two shapes are supported:
+### Detail fields (`details[]`)
 
-#### Option A: Multi-account envelope
+| Field | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | `string` | Yes | Stable row ID. |
+| `label` | `string` | Yes | Left column label (keep short, e.g. `Status`, `Servers`, `Latency`, `Spend`). |
+| `value` | `string` | Yes | Right column value. |
+| `tone` | `string` | No | `"default"`, `"ok"`, `"warning"`, or `"danger"`. |
 
-```json
-{
-  "accounts": [
-    {
-      "key": "roamai-aws-max1",
-      "label": "RoamAI · aws-max1",
-      "harness": "RoamAI",
-      "provider": "claude",
-      "planLabel": "Max",
-      "observedAt": "2026-11-27T09:37:04Z",
-      "windows": [
-        {
-          "id": "five-hour",
-          "label": "5-hour",
-          "shortLabel": "5h",
-          "usedPct": 3,
-          "durationSeconds": 18000,
-          "resetsAt": "2026-11-27T14:30:00Z",
-          "summary": true
-        },
-        {
-          "id": "seven-day",
-          "label": "7-day",
-          "shortLabel": "7d",
-          "usedPct": 13,
-          "durationSeconds": 604800,
-          "resetsAt": "2026-12-01T04:00:00Z",
-          "summary": true
-        }
-      ],
-      "balances": [
-        {
-          "id": "workspace-balance",
-          "label": "Workspace balance",
-          "remaining": 157.42,
-          "unit": "usd"
-        }
-      ],
-      "details": [
-        {
-          "id": "reserve",
-          "label": "API reserve cap",
-          "value": "90%",
-          "tone": "ok"
-        }
-      ]
-    }
-  ]
-}
-```
+---
 
-#### Option B: Single-account shorthand
+## Storing Credentials Safely
 
-Omit the `accounts` wrapper and print a single account object directly (see `examples/minimal-shell.sh`).
+Never hardcode API keys in shared scripts or put tokens/emails inside `account.key`. Recommended patterns:
 
-### Field reference
+1. **Dotfile inside the scripts directory (`chmod 600`)** — Usage Bridge skips all filenames starting with `.`, so you can store secrets right beside your script:
+   ```bash
+   umask 077
+   cat > ~/.config/paseo-usage-scripts/.my-relay.env <<'EOF'
+   MY_RELAY_API_KEY=sk-...
+   EOF
+   chmod 600 ~/.config/paseo-usage-scripts/.my-relay.env
+   ```
+2. **Explicit provider-specific environment variables** — Prefer dedicated names like `ROAMAI_API_KEY` over generic variables like `ANTHROPIC_AUTH_TOKEN`, which may already be set by the daemon or agent environment.
 
-| Field | Required | Notes |
-| --- | --- | --- |
-| `key` | No | Stable account ID. Defaults to script filename stem. Automatically sanitized/hashed to Paseo's `[A-Za-z0-9._-]{1,128}` constraint. |
-| `label` | No | Display title of the Usage card. |
-| `harness` | No | Optional owning harness/service label (e.g. `RoamAI`, `NewAPI`). |
-| `provider` | No | Optional Paseo provider ID (e.g. `claude`, `codex`, `pi`). Matching accounts also appear in that provider's per-agent usage popover. |
-| `planLabel` | No | Plan or tier badge (e.g. `Max`, `Pro`, `VIP`). |
-| `status` | No | `"available"` (default), `"unavailable"` (with `problem`), or `"error"` (with `error`). |
-| `observedAt` | No | ISO-8601 timestamp when the reading was sampled. |
-| `windows` | No | Array of rolling/fixed quota windows. Supply either `usedPct` or `remainingPct`; the plugin computes the complement and default `tone` automatically. Set `summary: true` to pin by default. |
-| `balances` | No | Array of credit/monetary/request/token balances (`unit`: `"usd"`, `"credits"`, `"requests"`, or `"tokens"`). |
-| `details` | No | Key-value metadata rows (`{ id, label, value, tone? }`). |
+---
 
-### Included examples
+## Included Examples
 
-- `examples/minimal-shell.sh` — Minimal 15-line Bash template.
-- `examples/multi-account-python.py` — Multi-account Python template.
-- `examples/roamai-accounts.py` — Production RoamAI monitor reporting per-server 5h, 7d, model-specific 7d (e.g. Fable), and workspace USD balance.
+All templates in [`examples/`](examples/) are runnable out of the box:
+
+- [`examples/minimal-shell.sh`](examples/minimal-shell.sh) — Minimal 15-line Bash template with `# @name:` header.
+- [`examples/node-fetch.mjs`](examples/node-fetch.mjs) — Zero-dependency Node.js `fetch()` template.
+- [`examples/multi-account-python.py`](examples/multi-account-python.py) — Python multi-account pool returning multiple cards from one request.
+- [`examples/multi-source-python.py`](examples/multi-source-python.py) — Single Python script powering two distinct card titles (`# @source:`) and icons (`claude` + `openai`).
+- [`examples/roamai-accounts.py`](examples/roamai-accounts.py) — Production RoamAI monitor reporting per-server 5h, 7d, model-specific 7d (e.g. Fable), and workspace USD balance.
+
+---
+
+## Settings & Live Diagnostics
+
+Open **Settings → Plugins → Usage Bridge** (or press `Cmd+K` / `Ctrl+K` and search `Usage Bridge settings`) to:
+
+- Toggle Usage Bridge on/off
+- Change the scripts directory, execution timeout (2–19s), and batch cache TTL (0–300s)
+- Toggle fallback to last good snapshot on transient errors
+- Toggle error cards for failing scripts
+- Click **Test scripts** to inspect every discovered script, its latency, parsed account summaries, and stderr messages
+
+---
+
+## Troubleshooting
+
+- **"Usage is off on this host"**: Enable Usage on your daemon host in **Settings → your host → Usage**.
+- **Script is not showing up**: Verify it has execute permission (`chmod +x`), has a valid shebang (`#!/usr/bin/env bash` or `#!/usr/bin/env python3`), and does not start with `.` or end with an ignored extension (`.md`, `.json`, `.env`, `.svg`, `.disabled`). Run **Test scripts** in plugin settings to see exact diagnostics.
+- **Card title still shows "Usage Bridge"**: Scripts dropped after plugin startup work immediately via the fallback source. Run `paseo plugin reload usage-bridge` once to register their custom `@name` / `@icon` / `@source` headers.
+- **Script exits non-zero or times out**: Check stderr via **Settings → Plugins → Usage Bridge → Test scripts** or `paseo plugin logs usage-bridge`. Keep scripts under 15 seconds (Paseo enforces a 20-second hard fetch deadline).
 
 ---
 
@@ -189,6 +309,7 @@ Omit the `accounts` wrapper and print a single account object directly (see `exa
 npm install
 npm run typecheck
 npm test
+paseo plugin install /absolute/path/to/paseo-usage-bridge
 ```
 
 ## License

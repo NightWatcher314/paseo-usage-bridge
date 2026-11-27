@@ -1,0 +1,265 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Usage Bridge icon" width="96" height="96" />
+</p>
+
+<h1 align="center">Usage Bridge（用量桥）for Paseo</h1>
+
+<p align="center">
+  <strong>放一个可执行脚本进文件夹，即可把任意中转站、多账号池或自建 API 额度接入 Paseo 原生用量面板。</strong>
+</p>
+
+<p align="center">
+  <a href="README.md">English</a> · 简体中文
+</p>
+
+---
+
+## 为什么做 Usage Bridge？
+
+Paseo 原生的「使用情况（Usage）」面板已经做好了进度条、重置倒计时、耗尽预测、余额卡片、侧边栏固定（pin）以及 `paseo usage ls --json` —— 但每换一个私人中转站、团队网关或小众模型平台，就专门写一个 Paseo 插件成本太高。
+
+**Usage Bridge（用量桥）** 把任意本地可执行脚本（Bash、Python、Node.js、Go/Rust 二进制，只要 `chmod +x`）桥接到 Paseo 原生用量体系。脚本只需往 `stdout` 打印一小段约定 JSON，Paseo 就会像原生数据源一样渲染它。
+
+### 核心特性
+
+- **自定义卡片标题与图标**：在脚本头部写 `# @name:`、`# @icon:` 或多来源 `# @source:` 注释，即可为每个平台设置独立大标题和图标；内置 10 套矢量图标预设，也支持直接放入任意自定义 `.svg` 文件。
+- **即放即用**：把脚本丢进 `~/.config/paseo-usage-scripts/` 即可经由兜底源立刻显示；执行一次 `paseo plugin reload usage-bridge` 即可升级为独立大标题与图标。
+- **单账号 & 多账号池通吃**：一个脚本既可以只返回单个账号，也可以返回 `accounts[]` 数组，一次 HTTP 请求同时渲染多张账号卡片。
+- **零重复请求**：内置短时批次缓存，多账号与多来源卡片共享同一次脚本执行，不重复打上游接口。
+- **上游波动容错**：可选在上游偶发 500/超时时保留上次成功快照，并附带过期警告标签。
+- **原生设置与实时测试面板**：在 **设置 → 插件 → Usage Bridge** 里直接修改目录、超时、缓存时长，并一键点击 **Test scripts** 检查所有脚本耗时、输出摘要与报错。
+- **安全与隐私优先**：凭据由脚本自行读取环境变量或 `0600` 隐藏文件（扫描器自动跳过 `.` 开头文件）；账号 `key` 自动脱敏清洗，不暴露邮箱和密钥。
+
+---
+
+## 安装方式
+
+### 从 Paseo 官方插件市场安装
+
+```bash
+paseo plugin add nightwatcher314/usage-bridge
+```
+
+### 从 GitHub 直接安装
+
+```bash
+paseo plugin add git:NightWatcher314/paseo-usage-bridge
+```
+
+### 在 Paseo 客户端界面安装
+
+打开 **设置 → 插件 → 插件来源**，输入 `nightwatcher314/usage-bridge`（或 `https://github.com/NightWatcher314/paseo-usage-bridge`），点击 **安装插件**。
+
+> **前置条件**：需要 Paseo **0.16.0+**，并在目标 Host 开启 **使用情况（Usage）**（**设置 → 你的 Host → Usage**）。
+
+---
+
+## 2 分钟快速上手
+
+### 1. 创建脚本目录并放入脚本
+
+```bash
+mkdir -p ~/.config/paseo-usage-scripts
+cat > ~/.config/paseo-usage-scripts/my-relay.sh <<'EOF'
+#!/usr/bin/env bash
+# @name: My Relay
+# @icon: cloud
+set -euo pipefail
+
+cat <<'JSON'
+{
+  "key": "my-relay-main",
+  "label": "主力账号",
+  "planLabel": "Pro",
+  "windows": [
+    {
+      "id": "five-hour",
+      "label": "5-hour",
+      "shortLabel": "5h",
+      "usedPct": 24,
+      "durationSeconds": 18000,
+      "summary": true
+    },
+    {
+      "id": "seven-day",
+      "label": "7-day",
+      "shortLabel": "7d",
+      "usedPct": 41,
+      "durationSeconds": 604800,
+      "summary": true
+    }
+  ],
+  "balances": [
+    {
+      "id": "credits",
+      "label": "余额",
+      "remaining": 48.5,
+      "unit": "usd"
+    }
+  ],
+  "details": [
+    { "id": "status", "label": "Status", "value": "online", "tone": "ok" }
+  ]
+}
+JSON
+EOF
+chmod +x ~/.config/paseo-usage-scripts/my-relay.sh
+```
+
+### 2. 重载插件注册独立标题与图标
+
+```bash
+paseo plugin reload usage-bridge
+```
+
+*（提示：不重载也能通过兜底源立即看到数据；重载后卡片顶栏会升级为自定义标题 `My Relay` 和 `cloud` 图标。）*
+
+### 3. 验证
+
+打开 Paseo 的「使用情况」面板（或 **设置 → 插件 → Usage Bridge → Test scripts**），也可以用 CLI 实测：
+
+```bash
+paseo usage ls --refresh
+```
+
+---
+
+## 自定义卡片标题与图标
+
+Paseo 用量卡片的排版对应关系为：
+- **顶部大标题 & 图标**：由脚本头部注释（或文件名）决定
+- **标题旁小胶囊**：由 JSON 里的 `planLabel` 决定
+- **卡片左下角**：由 JSON 里的 `label` 决定
+
+Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持 `#` 和 `//`）：
+
+### 单标题脚本
+
+```python
+#!/usr/bin/env python3
+# @name: RoamAI
+# @icon: claude
+```
+
+如果不写 `@name:`，会自动美化文件名（例如 `01-my-relay.sh` → `My Relay`）。
+
+### 多标题脚本（一个脚本输出多个不同顶栏标题）
+
+如果一个接口同时返回多种模型/平台的额度，希望渲染成不同大标题和图标的卡片：
+
+```python
+#!/usr/bin/env python3
+# @source: claude | My Gateway · Claude | claude
+# @source: chatgpt | My Gateway · ChatGPT | openai
+```
+
+然后在 `accounts[]` 里为对应条目加上 `"source": "claude"` 或 `"source": "chatgpt"`。得益于共享批次缓存，每次刷新脚本依然只执行 **1 次**。
+
+### 图标自定义方式
+
+`@icon:`（以及 `@source:` 的第 3 段）支持**内置预设**和**任意本地 `.svg` 文件**：
+
+| 预设名 | 别名 | 样式 |
+| --- | --- | --- |
+| `bridge` *（默认）* | — | 翡翠绿到天蓝仪表桥拱 + `>_` |
+| `claude` | `anthropic` | 暖橙红星芒 |
+| `openai` | `chatgpt`、`codex` | 翠绿几何六边形 |
+| `gemini` | `google` | 蓝紫四角星 |
+| `deepseek` | — | 海蓝波纹 |
+| `server` | `pool` | 青色服务器节点 |
+| `cloud` | `relay` | 天蓝云朵 |
+| `coins` | `balance` | 琥珀余额硬币 |
+| `bolt` | `zap` | 橙色闪电 |
+| `terminal` | `script` | 翠绿终端图标 |
+
+**自定义本地 `.svg` 图标：**
+- **显式路径**：写 `# @icon: ./logo.svg`（相对脚本目录）、`# @icon: ~/icons/logo.svg` 或绝对路径；
+- **同名自动匹配**：不写 `@icon:` 时，在脚本旁边放一个同名 `<脚本名>.svg`（如 `my-relay.svg` 对应 `my-relay.sh`）即自动使用；
+- **安全校验**：自定义 SVG 须符合 Paseo 校验规则（单个 `<svg>`、≤ 64 KiB、不含 `<script>`/`<style>`/`<foreignObject>`/`on*=`/`javascript:`/外部 `href`），校验通过后会自动安全暂存到插件内 `.custom-icons/`，不合规时自动回退默认图标。
+
+> 新增或修改 `@name` / `@icon` / `@source` 后，执行一次 `paseo plugin reload usage-bridge` 即可更新标题与图标。
+
+---
+
+## 完整脚本协议说明
+
+### 扫描与执行规则
+
+- **脚本目录**：默认 `~/.config/paseo-usage-scripts`（支持 `~` 展开，可在插件设置中修改）。
+- **扫描范围**：单层扫描目录内具备可执行权限（`chmod +x`）的普通文件或指向普通文件的软链接。
+- **自动跳过**：`.` 开头的隐藏文件（如 `.roamai.env`）、`README*`，以及 `.disabled`、`.bak`、`.tmp`、`.md`、`.txt`、`.json`、`.yaml`、`.yml`、`.env`、`.svg`、`~` 后缀文件。
+- **执行方式**：直接通过 `execFile` 执行（不经 shell 拼接），最多 6 个并发，单脚本默认超时 15 秒（可设 2–19 秒，低于 Paseo 20 秒硬上限）。
+- **注入环境变量**：
+  - `PASEO_USAGE_BRIDGE=1`
+  - `PASEO_USAGE_SCOPE=global`（或 `session`）
+  - `PASEO_USAGE_SCRIPTS_DIR=<解析后的绝对路径>`
+
+### 标准输出 JSON 格式
+
+脚本向 `stdout` 输出 UTF-8 JSON 并以退出码 `0` 结束，支持两种形态：
+1. **多账号数组**：`{ "accounts": [ { ...账号对象 }, { ...账号对象 } ] }`
+2. **单账号简写**：`{ ...账号对象 }`
+
+### 核心字段速查
+
+| 字段 | 必填 | 说明 |
+| --- | :---: | --- |
+| `key` | 否 | 稳定账号 ID，缺省按脚本文件名生成；自动清洗/哈希以符合 Paseo `[A-Za-z0-9._-]{1,128}` 约束，不保留明文邮箱 |
+| `label` | 否 | 卡片左下角显示的账号名（如 `aws-max1`、`Claude Pool`） |
+| `source` | 否 | 匹配多来源指令 `# @source: <key> \| <Title>` 的 `key` |
+| `provider` | 否 | 关联 Paseo Provider ID（如 `claude`、`codex`、`pi`），设置后会同步出现在该 Provider 的单会话用量弹窗中 |
+| `planLabel` | 否 | 标题旁胶囊标签（如 `Max`、`Pro`、`3/3 online`） |
+| `status` | 否 | `"available"`（默认）、`"unavailable"`（配合 `problem`）或 `"error"`（配合 `error`） |
+| `observedAt` | 否 | ISO-8601 采样时间 |
+| `windows` | 否 | 周期配额进度条数组：`id`、`label`、`shortLabel`、`usedPct` 或 `remainingPct`（二选一自动补全另一半与状态色）、`durationSeconds`（如 5h=`18000`，7d=`604800`，用于耗尽预测）、`resetsAt`、`summary: true`（默认 pin） |
+| `balances` | 否 | 余额数组：`id`、`label`、`unit`（`"usd"` / `"credits"` / `"requests"` / `"tokens"`）、`remaining`、`used`、`limit` |
+| `details` | 否 | 底部明细行数组：`{ id, label, value, tone? }`（手机窄屏建议 `label` 简短，如 `Status`、`Servers`、`Latency`、`Spend`） |
+
+---
+
+## 凭据安全存放建议
+
+不要在共享脚本里写死密钥，也不要把 Key 或邮箱放进 `key` 字段。推荐两种方式：
+
+1. **脚本目录内 `0600` 隐藏文件**（扫描器会自动忽略 `.` 开头文件）：
+   ```bash
+   umask 077
+   cat > ~/.config/paseo-usage-scripts/.roamai.env <<'EOF'
+   ROAMAI_API_KEY=rak1_...
+   EOF
+   chmod 600 ~/.config/paseo-usage-scripts/.roamai.env
+   ```
+2. **专用环境变量**：优先使用平台专用变量名（如 `ROAMAI_API_KEY`），避免与 daemon/会话本身已有的 `ANTHROPIC_AUTH_TOKEN` 冲突。
+
+---
+
+## 内置示例脚本（`examples/`）
+
+- [`examples/minimal-shell.sh`](examples/minimal-shell.sh)：极简 15 行 Bash 模板
+- [`examples/node-fetch.mjs`](examples/node-fetch.mjs)：零依赖 Node.js `fetch()` 模板
+- [`examples/multi-account-python.py`](examples/multi-account-python.py)：Python 多账号池模板
+- [`examples/multi-source-python.py`](examples/multi-source-python.py)：单脚本输出两个不同标题与图标（`claude` + `openai`）的卡片模板
+- [`examples/roamai-accounts.py`](examples/roamai-accounts.py)：RoamAI 生产级脚本（支持各节点 5h / 7d / Fable 独立窗口 + 工作区 USD 余额）
+
+---
+
+## 常见问题
+
+- **提示 `Usage is off on this host`**：在 Paseo 的 **设置 → 你的 Host → Usage** 中开启用量统计即可。
+- **脚本没出现**：检查是否有执行权限（`chmod +x`）、是否有正确 shebang（如 `#!/usr/bin/env python3`）、文件名是否误以 `.` 开头或带了被忽略后缀。可在 **设置 → 插件 → Usage Bridge → Test scripts** 查看实时诊断。
+- **新放的脚本标题还显示 `Usage Bridge`**：运行 `paseo plugin reload usage-bridge` 即可让新脚本的 `@name` / `@icon` / `@source` 生效。
+
+---
+
+## 本地开发
+
+```bash
+npm install
+npm run typecheck
+npm test
+paseo plugin install /absolute/path/to/paseo-usage-bridge
+```
+
+## License
+
+MIT
