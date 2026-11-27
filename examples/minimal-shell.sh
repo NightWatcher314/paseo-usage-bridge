@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# @name: Example Relay
 # Minimal Usage Bridge script example.
 # Drop this into ~/.config/paseo-usage-scripts/ and run: chmod +x minimal-shell.sh
 set -euo pipefail

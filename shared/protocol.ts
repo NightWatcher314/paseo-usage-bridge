@@ -55,6 +55,7 @@ export const scriptProblemSchema = z.discriminatedUnion("kind", [
 export const scriptAccountSchema = z.object({
   key: z.string().trim().min(1).max(256).optional(),
   label: z.string().trim().min(1).max(128).optional(),
+  source: z.string().trim().min(1).max(64).optional(),
   harness: z.string().trim().min(1).max(64).optional(),
   provider: z.string().trim().min(1).max(64).optional(),
   status: z.enum(["available", "unavailable", "error"]).optional(),

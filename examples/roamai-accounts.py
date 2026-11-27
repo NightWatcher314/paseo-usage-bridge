@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @name: RoamAI
 """RoamAI Usage Bridge script.
 
 Queries RoamAI's management endpoints:
@@ -148,7 +149,7 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
         windows.append(
             {
                 "id": f"model-{slugify(model_name)}-7d",
-                "label": f"{model_name} (7d)",
+                "label": f"{model_name} 7d",
                 "shortLabel": model_name,
                 "usedPct": float(model_win["used_percent"]),
                 "durationSeconds": 604800,
@@ -160,7 +161,7 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
     details: list[dict[str, Any]] = [
         {
             "id": "health",
-            "label": "Account",
+            "label": "Status",
             "value": f"{'online' if online else 'offline'} · {status_str}",
             "tone": "ok" if (online and status_str == "ok" and api_enabled and not paused_until) else "warning",
         }
@@ -171,11 +172,12 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
         r5 = reserve.get("five_hour")
         r7 = reserve.get("seven_day")
         if r5 is not None or r7 is not None:
+            reserve_str = f"{r5}%" if r5 == r7 else f"5h {r5}% / 7d {r7}%"
             details.append(
                 {
                     "id": "reserve",
-                    "label": "API reserve cap",
-                    "value": f"5h {r5}% / 7d {r7}%",
+                    "label": "Reserve",
+                    "value": reserve_str,
                 }
             )
 
@@ -183,7 +185,7 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
         details.append(
             {
                 "id": "paused",
-                "label": "API paused until",
+                "label": "Paused",
                 "value": str(paused_until),
                 "tone": "danger",
             }
@@ -198,8 +200,8 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
         details.append(
             {
                 "id": "window-spend",
-                "label": "Window spend",
-                "value": f"5h ${c5:.2f} / 7d ${c7:.2f}",
+                "label": "Spend",
+                "value": f"5h ${c5:.2f} / 7d ${c7:.1f}",
             }
         )
 
@@ -207,15 +209,15 @@ def build_server_account(acct: dict[str, Any]) -> dict[str, Any]:
         details.append(
             {
                 "id": "stale",
-                "label": "Sampling",
-                "value": "Stale (>75m since sample)",
+                "label": "Freshness",
+                "value": "Stale (>75m)",
                 "tone": "warning",
             }
         )
 
     entry: dict[str, Any] = {
         "key": f"roamai-{slugify(server_name)}",
-        "label": f"RoamAI · {server_name}",
+        "label": server_name,
         "harness": "RoamAI",
         "provider": "claude",
         "planLabel": " · ".join(plan_parts),
@@ -250,8 +252,8 @@ def build_workspace_card(usage_data: dict[str, Any], server_count: int, online_c
     details: list[dict[str, Any]] = [
         {
             "id": "servers",
-            "label": "Online servers",
-            "value": f"{online_count} / {server_count}",
+            "label": "Servers",
+            "value": f"{online_count} / {server_count} online",
             "tone": "ok" if online_count == server_count and server_count > 0 else "warning",
         }
     ]
@@ -259,7 +261,7 @@ def build_workspace_card(usage_data: dict[str, Any], server_count: int, online_c
         details.append(
             {
                 "id": "service-until",
-                "label": "Plan valid until",
+                "label": "Valid until",
                 "value": str(service["until"])[:10],
             }
         )
@@ -267,15 +269,15 @@ def build_workspace_card(usage_data: dict[str, Any], server_count: int, online_c
         details.append(
             {
                 "id": "refused",
-                "label": "Billing state",
-                "value": "Requests refused (insufficient balance)",
+                "label": "Billing",
+                "value": "Refused (low balance)",
                 "tone": "danger",
             }
         )
 
     return {
         "key": "roamai-workspace",
-        "label": "RoamAI · Workspace",
+        "label": "Workspace",
         "harness": "RoamAI",
         "planLabel": plan,
         "windows": [],

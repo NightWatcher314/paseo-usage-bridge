@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @name: Team Pool
 """Multi-account Usage Bridge example script.
 
 Prints an envelope with an `accounts` array so a single HTTP call can populate

@@ -18,7 +18,8 @@ Paseo's native Usage view gives you progress bars, reset countdowns, balances, s
 
 ### Highlights
 
-- **Drop-in discovery** — Add or remove executable scripts in `~/.config/paseo-usage-scripts/` and they take effect immediately without reloading the plugin.
+- **Custom card titles per script** — Each script gets its own bold card title in Paseo Usage (from `# @name: My Relay`, multi-title `# @source: key | Title`, or automatically humanized from its filename).
+- **Drop-in discovery** — Newly dropped executable scripts in `~/.config/paseo-usage-scripts/` appear immediately via the fallback source, and take on their own card title after `paseo plugin reload usage-bridge`.
 - **Single- and multi-account scripts** — One script can emit a single account or an `accounts[]` array (ideal for relays or account pools so one HTTP request populates multiple cards).
 - **Zero duplicate fetches** — A short per-script batch cache shares `discover()` results across Paseo's per-account `fetch()` calls.
 - **Transient failure resilience** — Optionally retains the last good reading with a stale warning badge when an upstream endpoint hiccups.
@@ -71,6 +72,25 @@ Usage Bridge executes every regular executable file in `scriptsDir` (default: `~
   - `PASEO_USAGE_BRIDGE=1`
   - `PASEO_USAGE_SCOPE=global` (or `session`)
   - `PASEO_USAGE_SCRIPTS_DIR=<resolved absolute path>`
+
+### Custom card titles (header directives)
+
+Paseo renders each registered Usage Source's `label` as the bold card title, and each account's `label` in the card footer. Usage Bridge reads optional comment directives from the first 40 lines of each script (`#` or `//`):
+
+```bash
+#!/usr/bin/env bash
+# @name: My Relay
+```
+
+If a single script monitors multiple distinct providers and you want separate bold card titles for each:
+
+```python
+#!/usr/bin/env python3
+# @source: claude | Team Pool · Claude
+# @source: chatgpt | Team Pool · ChatGPT
+```
+
+Then tag each entry in `accounts[]` with `"source": "claude"` or `"source": "chatgpt"`. Without directives, the filename stem is automatically humanized (e.g. `my-relay.sh` → `My Relay`). After adding or renaming a directive, run `paseo plugin reload usage-bridge` so Paseo updates the registered source title.
 
 ### Output JSON format
 

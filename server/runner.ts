@@ -284,7 +284,15 @@ export class UsageBridgeRunner {
     }
   }
 
-  async discover(scope: UsageScope, settings: UsageBridgeSettingsValues): Promise<UsageAccount[]> {
+  async discover(
+    scope: UsageScope,
+    settings: UsageBridgeSettingsValues,
+    filter?: {
+      onlyScript?: string;
+      matchSource?: string | null;
+      excludeScripts?: ReadonlySet<string>;
+    },
+  ): Promise<UsageAccount[]> {
     if (!settings.enabled) {
       return [];
     }
@@ -295,7 +303,21 @@ export class UsageBridgeRunner {
       return [];
     }
 
-    const records = await mapWithConcurrency(scripts, MAX_CONCURRENCY, (script) =>
+    const targetScripts = scripts.filter((script) => {
+      if (filter?.onlyScript !== undefined && script.name !== filter.onlyScript) {
+        return false;
+      }
+      if (filter?.excludeScripts?.has(script.name)) {
+        return false;
+      }
+      return true;
+    });
+
+    if (targetScripts.length === 0) {
+      return [];
+    }
+
+    const records = await mapWithConcurrency(targetScripts, MAX_CONCURRENCY, (script) =>
       this.runOne(scriptsDir, script, settings, scope.kind, false),
     );
 
@@ -304,6 +326,9 @@ export class UsageBridgeRunner {
 
     for (const record of records) {
       for (const item of record.accounts) {
+        if (filter?.matchSource && item.sourceKey !== filter.matchSource) {
+          continue;
+        }
         if (scope.kind === "session") {
           if (!item.account.provider || item.account.provider !== scope.provider) {
             continue;

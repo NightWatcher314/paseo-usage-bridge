@@ -23,6 +23,7 @@ const SAFE_KEY_RE = /^[A-Za-z0-9._-]{1,128}$/;
 export interface NormalizedAccount {
   account: UsageAccount;
   report: UsageReport;
+  sourceKey: string | null;
 }
 
 export function scriptStem(scriptName: string): string {
@@ -134,6 +135,7 @@ export function normalizeAccountEntry(
   if (status === "error") {
     return {
       account,
+      sourceKey: entry.source ?? null,
       report: {
         status: "error",
         error: entry.error?.trim() || `Script ${scriptName} reported an error.`,
@@ -148,6 +150,7 @@ export function normalizeAccountEntry(
     };
     return {
       account,
+      sourceKey: entry.source ?? null,
       report: unavailable(problem),
     };
   }
@@ -170,7 +173,7 @@ export function normalizeAccountEntry(
     ...(details && details.length > 0 ? { details } : {}),
   };
 
-  return { account, report };
+  return { account, sourceKey: entry.source ?? null, report };
 }
 
 export function parseScriptStdout(scriptName: string, stdout: string): NormalizedAccount[] {
@@ -214,6 +217,7 @@ export function parseScriptStdout(scriptName: string, stdout: string): Normalize
           key: uniqueKey,
           input: { script: scriptName, key: uniqueKey },
         },
+        sourceKey: item.sourceKey,
         report: item.report,
       };
     }
@@ -233,13 +237,14 @@ export function buildFallbackAccount(
   const shortReason = reason.length > 120 ? `${reason.slice(0, 117)}...` : reason;
   const staleDetail: UsageDetail = {
     id: "usage-bridge-stale",
-    label: "Cached reading",
+    label: "Cached",
     value: `Refresh failed: ${shortReason}`,
     tone: "warning",
   };
 
   return {
     account: previous.account,
+    sourceKey: previous.sourceKey,
     report: {
       ...previous.report,
       observedAt: previous.report.observedAt ?? previousObservedAt,
@@ -263,6 +268,7 @@ export function buildScriptErrorAccount(scriptName: string, message: string): No
         key,
       },
     },
+    sourceKey: null,
     report: {
       status: "error",
       error: message,
