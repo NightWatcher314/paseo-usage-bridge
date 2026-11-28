@@ -162,15 +162,15 @@ Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持
 | 预设名 | 别名 | 样式 |
 | --- | --- | --- |
 | `bridge` *（默认）* | — | 翡翠绿到天蓝仪表桥拱 + `>_` |
-| `claude` | `anthropic` | 暖橙红星芒 |
-| `openai` | `chatgpt`、`codex` | 翠绿几何六边形 |
-| `gemini` | `google` | 蓝紫四角星 |
-| `deepseek` | — | 海蓝波纹 |
-| `server` | `pool` | 青色服务器节点 |
-| `cloud` | `relay` | 天蓝云朵 |
-| `coins` | `balance` | 琥珀余额硬币 |
-| `bolt` | `zap` | 橙色闪电 |
-| `terminal` | `script` | 翠绿终端图标 |
+| `claude` | `anthropic` | 标准 Claude 星芒标志（暖橙红） |
+| `openai` | `chatgpt`、`codex` | 标准 OpenAI 六瓣花结标志（翠绿） |
+| `gemini` | `google` | 标准 Gemini 四色星标 |
+| `deepseek` | — | 标准 DeepSeek 鲸鱼标志（品牌蓝） |
+| `server` | `pool` | Lucide 服务器图标（青色） |
+| `cloud` | `relay` | Lucide 云朵图标（天蓝） |
+| `coins` | `balance` | Lucide 硬币余额图标（琥珀） |
+| `bolt` | `zap` | Lucide 闪电图标（橙色） |
+| `terminal` | `script` | Lucide 终端图标（翠绿） |
 
 **自定义本地 `.svg` 图标：**
 - **显式路径**：写 `# @icon: ./logo.svg`（相对脚本目录）、`# @icon: ~/icons/logo.svg` 或绝对路径；

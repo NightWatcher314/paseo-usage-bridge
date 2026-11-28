@@ -159,15 +159,15 @@ You can pass either a **built-in preset** or a **local `.svg` file** to `@icon:`
 | Preset | Aliases | Visual |
 | --- | --- | --- |
 | `bridge` *(default)* | — | Emerald-to-cyan gauge arch + `>_` |
-| `claude` | `anthropic` | Terracotta starburst |
-| `openai` | `chatgpt`, `codex` | Emerald geometric hexagon |
-| `gemini` | `google` | Blue-violet 4-point star |
-| `deepseek` | — | Ocean blue wave/fin |
-| `server` | `pool` | Cyan stacked server nodes |
-| `cloud` | `relay` | Sky blue cloud |
-| `coins` | `balance` | Amber credit coin |
-| `bolt` | `zap` | Orange lightning bolt |
-| `terminal` | `script` | Emerald terminal window |
+| `claude` | `anthropic` | Standard Claude starburst mark (terracotta) |
+| `openai` | `chatgpt`, `codex` | Standard OpenAI blossom mark (emerald) |
+| `gemini` | `google` | Standard Gemini 4-color star |
+| `deepseek` | — | Standard DeepSeek whale mark (blue) |
+| `server` | `pool` | Lucide server icon (cyan) |
+| `cloud` | `relay` | Lucide cloud icon (sky blue) |
+| `coins` | `balance` | Lucide coins icon (amber) |
+| `bolt` | `zap` | Lucide lightning bolt icon (orange) |
+| `terminal` | `script` | Lucide terminal prompt icon (emerald) |
 
 **Custom local `.svg` files:**
 - Explicit path: `# @icon: ./logo.svg` (relative to the scripts directory), `# @icon: ~/icons/logo.svg`, or an absolute path.

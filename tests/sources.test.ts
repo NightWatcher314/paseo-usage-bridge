@@ -3,7 +3,10 @@ import { chmod, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { findSvgIconProblem } from "@getpaseo/plugin";
 import {
+  BUILTIN_ICON_PRESETS,
   discoverScriptSourcesSync,
   humanizeScriptName,
   parseScriptSourceSpecs,
@@ -125,4 +128,18 @@ test("discoverScriptSourcesSync stages valid custom SVG and sibling <stem>.svg, 
 
     assert.equal(gamma.icon, "assets/icon.svg");
   });
+});
+
+test("all built-in icon preset SVGs exist and satisfy Paseo SVG safety rules", async () => {
+  const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const uniqueIconPaths = new Set(Object.values(BUILTIN_ICON_PRESETS));
+  assert.ok(uniqueIconPaths.size >= 10);
+
+  for (const relPath of uniqueIconPaths) {
+    const svgText = await readFile(path.join(repoRoot, relPath), "utf8");
+    const safeResult = validateSafeSvg(svgText);
+    assert.equal(safeResult.ok, true, `${relPath} failed validateSafeSvg: ${safeResult.ok ? "" : safeResult.reason}`);
+    const paseoProblem = findSvgIconProblem(svgText);
+    assert.equal(paseoProblem, null, `${relPath} failed Paseo findSvgIconProblem: ${paseoProblem}`);
+  }
 });
