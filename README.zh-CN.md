@@ -2,7 +2,7 @@
   <img src="assets/icon.png" alt="Usage Bridge icon" width="96" height="96" />
 </p>
 
-<h1 align="center">Usage Bridge（用量桥）for Paseo</h1>
+<h1 align="center">Usage Bridge for Paseo</h1>
 
 <p align="center">
   <strong>放一个可执行脚本进文件夹，即可把任意中转站、多账号池或自建 API 额度接入 Paseo 原生用量面板。</strong>
@@ -18,7 +18,7 @@
 
 Paseo 原生的「使用情况（Usage）」面板已经做好了进度条、重置倒计时、耗尽预测、余额卡片、侧边栏固定（pin）以及 `paseo usage ls --json` —— 但每换一个私人中转站、团队网关或小众模型平台，就专门写一个 Paseo 插件成本太高。
 
-**Usage Bridge（用量桥）** 把任意本地可执行脚本（Bash、Python、Node.js、Go/Rust 二进制，只要 `chmod +x`）桥接到 Paseo 原生用量体系。脚本只需往 `stdout` 打印一小段约定 JSON，Paseo 就会像原生数据源一样渲染它。
+**Usage Bridge** 把任意本地可执行脚本（Bash、Python、Node.js、Go/Rust 二进制，只要 `chmod +x`）桥接到 Paseo 原生用量体系。脚本只需往 `stdout` 打印一小段约定 JSON，Paseo 就会像原生数据源一样渲染它。
 
 ### 核心特性
 

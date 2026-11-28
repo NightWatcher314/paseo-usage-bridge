@@ -1,6 +1,6 @@
 {
   "name": "paseo-usage-bridge",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "description": "Bridge any executable script into Paseo Usage — drop a script that prints JSON to monitor quotas, rolling windows, and balances from any relay, provider, or custom API.",
   "license": "MIT",
