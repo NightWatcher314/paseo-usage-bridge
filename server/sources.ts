@@ -252,8 +252,8 @@ export function resolveIconSpec(rawSpec: string | undefined, ctx: IconResolveCon
  * Parses optional header metadata comments from the top of an executable script:
  *   # @name: RoamAI
  *   # @icon: claude                 (or ./roamai.svg or /path/to/logo.svg)
- *   # @source: claude | TokenAPI · Claude | claude
- *   # @source: chatgpt | TokenAPI · ChatGPT | openai
+ *   # @source: claude | My Gateway · Claude | claude
+ *   # @source: chatgpt | My Gateway · ChatGPT | openai
  * Both `#` and `//` comment prefixes are accepted, as well as `@usage-bridge-*` forms.
  */
 export function parseScriptSourceSpecs(

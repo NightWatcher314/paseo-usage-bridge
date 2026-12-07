@@ -10,7 +10,7 @@ Usage Bridge 可将本地任意可执行脚本接入 Paseo 原生用量面板，
 
 需要 Paseo 0.16.0 及以上版本，并在目标 Host 启用 Paseo 用量功能。插件本身不依赖特定云端账号或额外软件包；用户脚本直接使用主机上现有的运行环境与凭据即可。
 
-创建脚本目录（默认 `~/.config/paseo-usage-scripts`），放入赋予可执行权限（`chmod +x`）的脚本，随后可打开「设置 > 插件 > Usage Bridge」（或在命令中心搜索 `Usage Bridge settings`）修改脚本目录、超时时间、批次缓存时长，并一键测试所有脚本的输出结果。项目 `examples/` 目录与 README 提供了 Bash、Node.js、Python、多来源网关及 RoamAI 的开箱示例。
+创建脚本目录（默认 `~/.config/paseo-usage-scripts`），放入赋予可执行权限（`chmod +x`）的脚本，随后可打开「设置 > 插件 > Usage Bridge」（或在命令中心搜索 `Usage Bridge settings`）修改脚本目录、超时时间、批次缓存时长，并一键测试所有脚本的输出结果。项目 `examples/` 目录与 README 提供了 Bash、Node.js、Python、多来源网关、RoamAI 及 NewAPI 订阅套餐的开箱示例。
 
 ## 功能与设置
 

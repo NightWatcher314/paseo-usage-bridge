@@ -270,6 +270,26 @@ Never hardcode API keys in shared scripts or put tokens/emails inside `account.k
 
 ---
 
+## Reading NewAPI Subscription Plans
+
+NewAPI deployments (and most `one-api` forks) report the plans an API key belongs to at `GET /api/usage/token/`. That is the reliable source for subscription quota: the OpenAI-style `/v1/dashboard/billing/subscription` and `/v1/dashboard/billing/usage` endpoints usually answer with a placeholder hard limit (`100000000`) and zero usage, so a card built only from them stays empty.
+
+The response has one `subscriptions[]` entry per active plan, each with `quotas[]` per `reset_period` (`daily` / `weekly` / `monthly`) and `*_display` strings already formatted in the deployment's own currency:
+
+```json
+{"code": true, "data": {
+  "quota_display": {"quota_per_unit": 500000, "symbol": "¥", "type": "CNY"},
+  "unlimited_quota": true,
+  "subscriptions": [{"plan_title": "Basic", "quotas": [
+    {"reset_period": "weekly", "total": 50000000, "used": 6250000, "remaining": 43750000,
+     "next_reset_time": 1797177600, "total_display": "¥100.00", "used_display": "¥12.50", "remaining_display": "¥87.50"}
+  ]}]}}
+```
+
+[`examples/newapi-subscription.py`](examples/newapi-subscription.py) turns every `quotas[]` entry into a progress window (percentages from `used` / `total`, reset countdown from `next_reset_time`, monthly pool pinned as the summary window), adds the plan expiry, and — when `unlimited_quota` is true — the lifetime wallet total. Point it at your instance with `NEWAPI_BASE_URL` + `NEWAPI_API_KEY` in a `0600` `.newapi.env` beside the script; no endpoint, currency, or plan name is hardcoded.
+
+---
+
 ## Included Examples
 
 All templates in [`examples/`](examples/) are runnable out of the box:
@@ -279,6 +299,7 @@ All templates in [`examples/`](examples/) are runnable out of the box:
 - [`examples/multi-account-python.py`](examples/multi-account-python.py) — Python multi-account pool returning multiple cards from one request.
 - [`examples/multi-source-python.py`](examples/multi-source-python.py) — Single Python script powering two distinct card titles (`# @source:`) and icons (`claude` + `openai`).
 - [`examples/roamai-accounts.py`](examples/roamai-accounts.py) — Production RoamAI monitor reporting per-server 5h, 7d, model-specific 7d (e.g. Fable), and workspace USD balance.
+- [`examples/newapi-subscription.py`](examples/newapi-subscription.py) — NewAPI subscription plans: one card per plan with weekly/monthly credit windows, exact amounts left, plan expiry, and wallet total. Reads `GET /api/usage/token/` with a plain API key.
 
 ---
 

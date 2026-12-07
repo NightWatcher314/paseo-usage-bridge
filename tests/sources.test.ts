@@ -30,7 +30,7 @@ async function withTempDirs(fn: (scriptsDir: string, pluginRoot: string) => Prom
 test("humanizeScriptName strips numeric prefix and extension", () => {
   assert.equal(humanizeScriptName("01-my-relay.sh"), "My Relay");
   assert.equal(humanizeScriptName("roamai.py"), "Roamai");
-  assert.equal(humanizeScriptName("tokenapi_quota.py"), "Tokenapi Quota");
+  assert.equal(humanizeScriptName("my_gateway.py"), "My Gateway");
 });
 
 test("parseScriptSourceSpecs reads @name and @icon preset directives", () => {
@@ -48,23 +48,23 @@ test("parseScriptSourceSpecs reads @name and @icon preset directives", () => {
 
 test("parseScriptSourceSpecs reads multiple @source directives with per-source icon presets", () => {
   const header = `#!/usr/bin/env python3
-# @source: claude | TokenAPI · Claude | claude
-# @source: chatgpt | TokenAPI · ChatGPT | openai
+# @source: claude | My Gateway · Claude | claude
+# @source: chatgpt | My Gateway · ChatGPT | openai
 `;
-  const specs = parseScriptSourceSpecs("tokenapi-quota.py", header);
+  const specs = parseScriptSourceSpecs("my-gateway.py", header);
   assert.equal(specs.length, 2);
   assert.deepEqual(
     specs.map((s) => ({ id: s.sourceId, label: s.label, matchSource: s.matchSource, icon: s.icon })),
     [
       {
-        id: "ub-tokenapi-quota-claude",
-        label: "TokenAPI · Claude",
+        id: "ub-my-gateway-claude",
+        label: "My Gateway · Claude",
         matchSource: "claude",
         icon: "assets/icons/claude.svg",
       },
       {
-        id: "ub-tokenapi-quota-chatgpt",
-        label: "TokenAPI · ChatGPT",
+        id: "ub-my-gateway-chatgpt",
+        label: "My Gateway · ChatGPT",
         matchSource: "chatgpt",
         icon: "assets/icons/openai.svg",
       },

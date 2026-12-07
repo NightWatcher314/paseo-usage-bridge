@@ -233,6 +233,26 @@ Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持
 
 ---
 
+## 读取 NewAPI 订阅套餐额度
+
+NewAPI（以及多数 `one-api` 分支）在 `GET /api/usage/token/` 上用普通 API Key 就能拿到该 Key 所属的套餐。查订阅额度要以它为准：OpenAI 风格的 `/v1/dashboard/billing/subscription` 与 `/v1/dashboard/billing/usage` 通常只返回占位上限（`100000000`）和 0 用量，只靠它们做余额卡会一直是空的。
+
+响应里每个生效套餐是一个 `subscriptions[]` 条目，`quotas[]` 按 `reset_period`（`daily` / `weekly` / `monthly`）列周期额度，`*_display` 字段已按部署自己的货币格式化：
+
+```json
+{"code": true, "data": {
+  "quota_display": {"quota_per_unit": 500000, "symbol": "¥", "type": "CNY"},
+  "unlimited_quota": true,
+  "subscriptions": [{"plan_title": "标准套餐", "quotas": [
+    {"reset_period": "weekly", "total": 50000000, "used": 6250000, "remaining": 43750000,
+     "next_reset_time": 1797177600, "total_display": "¥100.00", "used_display": "¥12.50", "remaining_display": "¥87.50"}
+  ]}]}}
+```
+
+[`examples/newapi-subscription.py`](examples/newapi-subscription.py) 把每个 `quotas[]` 转成一条周期进度条（百分比由 `used` / `total` 算，重置倒计时取 `next_reset_time`，月额度默认作为侧栏固定项），另外补上套餐到期日，`unlimited_quota` 为真时再附钱包累计消耗。用脚本旁的 `0600` `.newapi.env` 填 `NEWAPI_BASE_URL` 与 `NEWAPI_API_KEY` 即可，脚本里不写死端点、货币或套餐名。
+
+---
+
 ## 内置示例脚本（`examples/`）
 
 - [`examples/minimal-shell.sh`](examples/minimal-shell.sh)：极简 15 行 Bash 模板
@@ -240,6 +260,7 @@ Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持
 - [`examples/multi-account-python.py`](examples/multi-account-python.py)：Python 多账号池模板
 - [`examples/multi-source-python.py`](examples/multi-source-python.py)：单脚本输出两个不同标题与图标（`claude` + `openai`）的卡片模板
 - [`examples/roamai-accounts.py`](examples/roamai-accounts.py)：RoamAI 生产级脚本（支持各节点 5h / 7d / Fable 独立窗口 + 工作区 USD 余额）
+- [`examples/newapi-subscription.py`](examples/newapi-subscription.py)：NewAPI 订阅套餐（每个套餐一张卡，含周/月额度进度条、剩余金额、到期日与钱包累计），用普通 API Key 读 `GET /api/usage/token/`
 
 ---
 

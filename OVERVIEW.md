@@ -10,7 +10,7 @@ When Paseo queries usage, Usage Bridge runs each script with a bounded timeout, 
 
 Requires Paseo 0.16.0 or later with host Usage enabled. No separate cloud account or external package installation is required by the plugin itself; each script uses whatever runtimes and credentials it needs on the daemon host.
 
-Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one or more executable scripts (`chmod +x`), and open Settings > Plugins > Usage Bridge (or search for "Usage Bridge settings" in the Command Center) to adjust the folder path, timeout, cache TTL, or test script output immediately. Ready-to-use templates for Bash, Node.js, Python, multi-source gateways, and RoamAI are included in the repository's `examples/` folder and documented in the README.
+Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one or more executable scripts (`chmod +x`), and open Settings > Plugins > Usage Bridge (or search for "Usage Bridge settings" in the Command Center) to adjust the folder path, timeout, cache TTL, or test script output immediately. Ready-to-use templates for Bash, Node.js, Python, multi-source gateways, RoamAI, and NewAPI subscription plans are included in the repository's `examples/` folder and documented in the README.
 
 ## Settings and capabilities
 
