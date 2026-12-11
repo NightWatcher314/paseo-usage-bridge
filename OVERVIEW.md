@@ -25,3 +25,13 @@ Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one
 Usage Bridge runs on the daemon host with the daemon user's permissions. It reads the first 4 KiB of scripts in the configured folder at startup to parse optional header comments, executes those scripts directly via child processes without a shell, and validates any referenced local `.svg` icons before staging copies into `.custom-icons/` inside the plugin directory. Keep the scripts directory writable only by trusted users, and store API tokens in environment variables or `0600` dotfiles read by your scripts rather than in account keys. The plugin itself makes no network requests, installs no external software, and stores only its host-scoped settings through Paseo's plugin settings API.
 
 Limitations: Usage Bridge provides read-only quota display and script diagnostics; it does not throttle, block, or reroute agent requests. Paseo enforces a 20-second deadline per usage fetch and caches host-wide usage reports for 5 minutes unless refreshed explicitly.
+
+## More Paseo plugins
+
+Companion plugins from the same author that pair well with Usage Bridge:
+
+- **[Tree Sidebar](https://github.com/NightWatcher314/paseo-tree-sidebar)** — Agent tree sidebar that nests sub-agents, background tasks, and linked git worktrees under their parent session, with inline search, filtering, pins, and folding.
+- **[Custom Title](https://github.com/NightWatcher314/paseo-custom-title)** — Customize global workspace title prompts across all workspaces (including non-Git directories), reusing Paseo's Metadata Generation model.
+- **[Reply Quote](https://github.com/NightWatcher314/paseo-reply-quote)** — Quote any part of an agent's reply into the composer, with a selection bar on desktop/web and a quote sheet with turn outline on iOS and Android.
+- **[Live Browser](https://github.com/NightWatcher314/paseo-live-browser)** — Shared live Chromium browser on the daemon host that agents drive while you watch and take over from desktop or phone.
+- **[Paseo Loader](https://github.com/NightWatcher314/paseo-loader)** — Replace Paseo's working dot loader with a spinning symbol, cycling status words, and pulsing dots.

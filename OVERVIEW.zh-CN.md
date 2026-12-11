@@ -25,3 +25,13 @@ Usage Bridge 可将本地任意可执行脚本接入 Paseo 原生用量面板，
 插件运行在 daemon 所在主机，权限与 daemon 进程一致：启动时会读取脚本目录中文件的前 4 KiB 以解析可选头部注释，查询时直接以子进程方式执行这些脚本（不经 shell 拼接），并在使用自定义本地 `.svg` 图标时先完成安全校验再将副本暂存至插件目录内的 `.custom-icons/`。请确保脚本目录仅对受信任用户可写，并将 API Key 存放在环境变量或权限为 `0600` 的隐藏凭据文件中供脚本自行读取，不要写入账号 `key`。插件本身不发起任何网络请求、不安装外部软件，仅通过 Paseo 插件设置接口持久化本机配置。
 
 限制说明：本插件仅负责只读用量展示与脚本诊断，不会拦截、限流或自动切换 Agent 模型与账号。Paseo 对单次用量查询有 20 秒硬超时，并默认缓存主机级用量结果 5 分钟（手动刷新可跳过缓存）。
+
+## 更多 Paseo 插件
+
+同作者的其他 Paseo 插件，可与 Usage Bridge 搭配使用：
+
+- **[Tree Sidebar](https://github.com/NightWatcher314/paseo-tree-sidebar)** — 多代理树形侧边栏，将子代理、后台任务和跨 worktree 会话按血缘嵌套展示，支持内联搜索筛选、置顶与折叠。
+- **[Custom Title](https://github.com/NightWatcher314/paseo-custom-title)** — 跨所有工作区（含非 Git 目录）自定义全局标题生成提示词，复用 Paseo 元数据生成模型。
+- **[Reply Quote](https://github.com/NightWatcher314/paseo-reply-quote)** — 在桌面端/Web 端通过划词条、在 iOS/Android 通过引用弹层与对话大纲，引用任意一段 Agent 回复到输入框。
+- **[Live Browser](https://github.com/NightWatcher314/paseo-live-browser)** — 宿主机共享实时 Chromium 浏览器，Agent 自动操作的同时你可以在桌面或手机实时观看并随时接管。
+- **[Paseo Loader](https://github.com/NightWatcher314/paseo-loader)** — 将 Paseo 生成回复时的默认点阵替换为旋转符号、轮播状态词与脉冲三点，支持自定义词库与主题配色。
