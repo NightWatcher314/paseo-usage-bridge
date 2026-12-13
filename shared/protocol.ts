@@ -20,6 +20,7 @@ export const scriptWindowSchema = z.object({
 export const scriptBalanceSchema = z.object({
   id: z.string().trim().min(1).max(128),
   label: z.string().trim().min(1).max(128),
+  shortLabel: z.string().max(32).optional(),
   used: z.number().nullable().optional(),
   remaining: z.number().nullable().optional(),
   limit: z.number().nullable().optional(),
@@ -107,6 +108,7 @@ export const inspectScriptsRpc = defineRpc({
       z.object({
         name: z.string(),
         ok: z.boolean(),
+        policy: z.enum(["local", "api", "limited", "manual"]),
         durationMs: z.number().nonnegative(),
         accountCount: z.number().int().nonnegative(),
         usedFallback: z.boolean(),

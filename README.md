@@ -27,7 +27,7 @@ Paseo's built-in Usage modal gives you progress bars, reset countdowns, burn-rat
 - **Single-account & multi-account pools** — One script can emit a single account or an `accounts[]` array, so one API request can populate multiple cards.
 - **Zero duplicate API calls** — A per-script batch cache shares `discover()` output across Paseo's per-account `fetch()` calls and multi-source cards.
 - **Resilient to transient upstream errors** — Optionally keeps the last successful snapshot with a stale warning badge when an upstream endpoint hiccups.
-- **Built-in Settings & live tester** — Configure the scripts directory, timeout, and cache TTL, and test every script live inside **Settings → Plugins → Usage Bridge**.
+- **Built-in Settings & live tester** — Configure the scripts directory, timeout, and cache TTL, and test automatic sources inside **Settings → Plugins → Usage Bridge**.
 - **Privacy-first** — Scripts read their own secrets from env vars or `0600` dotfiles (dotfiles are ignored by the scanner). Account keys are automatically sanitized and never leak emails or credentials.
 
 ---
@@ -50,7 +50,7 @@ paseo plugin add git:NightWatcher314/paseo-usage-bridge
 
 Open **Settings → Plugins → Plugin source**, paste `nightwatcher314/usage-bridge` (or `https://github.com/NightWatcher314/paseo-usage-bridge`), and click **Install plugin**.
 
-> **Prerequisite:** Requires Paseo **0.16.0+** with **Usage enabled** on the target host (**Settings → your host → Usage**).
+> **Prerequisite:** Requires Paseo **0.19.0+** with **Usage enabled** on the target host (**Settings → your host → Usage**).
 
 ---
 
@@ -174,6 +174,21 @@ You can pass either a **built-in preset** or a **local `.svg` file** to `@icon:`
 - Auto-discovery: omit `@icon:` and place a sibling `<script-stem>.svg` right next to your script (e.g. `my-relay.svg` next to `my-relay.sh`).
 - Validation: custom SVGs must follow Paseo's icon safety rules — a single `<svg>` document ≤ 64 KiB with no `<script>`, `<style>`, `<foreignObject>`, inline `on*=` attributes, `javascript:` URLs, or external `href` references. Valid SVGs are staged automatically into `.custom-icons/` inside the plugin directory; invalid SVGs fall back cleanly to the default icon.
 
+### Refresh policy
+
+Put one directive in the first 40 lines (within 4096 bytes), then run `paseo plugin reload usage-bridge`. All cards from the same executable share its policy. Paseo 0.21+ applies these native cache lifetimes when usage is requested. Actual refresh times depend on the host scheduler.
+
+| Script header | Intended use | Cache lifetime |
+| --- | --- | --- |
+| `# @refresh: local` | Local token counts | 1 minute |
+| `# @refresh: api` or omitted | Standard quota API | 5 minutes |
+| `# @refresh: limited` | Rate-limited API | 15 minutes |
+| `# @refresh: manual` | Paid requests | Explicit Usage refresh only |
+
+Use `//` for JavaScript. Unknown values select manual mode. The short batch cache still shares one script run across cards. On Paseo 0.19–0.20 the host controls its automatic cache lifetime.
+
+Manual sources appear in host Usage using the script filename for identity. Discovery and **Test scripts** skip execution. Return one account per card. For multiple accounts use a separate `@source` per account in the startup directory and reload. A global Usage refresh can also run these scripts.
+
 > After adding or editing `@name`, `@icon`, or `@source` directives, run `paseo plugin reload usage-bridge` to apply the updated header metadata.
 
 ---
@@ -236,6 +251,7 @@ Write UTF-8 JSON to `stdout` and exit `0`.
 | --- | --- | --- | --- |
 | `id` | `string` | Yes | Stable balance ID. |
 | `label` | `string` | Yes | Display label (e.g. `Workspace balance`). |
+| `shortLabel` | `string` | No | Compact balance label for narrow summaries. |
 | `unit` | `string` | Yes | `"usd"`, `"credits"`, `"requests"`, or `"tokens"`. |
 | `remaining` | `number \| null` | No | Remaining balance. |
 | `used` | `number \| null` | No | Amount spent. |
@@ -311,7 +327,7 @@ Open **Settings → Plugins → Usage Bridge** (or press `Cmd+K` / `Ctrl+K` and 
 - Change the scripts directory, execution timeout (2–19s), and batch cache TTL (0–300s)
 - Toggle fallback to last good snapshot on transient errors
 - Toggle error cards for failing scripts
-- Click **Test scripts** to inspect every discovered script, its latency, parsed account summaries, and stderr messages
+- Click **Test scripts** to inspect each automatic script, its latency, parsed account summaries, and stderr messages
 
 ---
 

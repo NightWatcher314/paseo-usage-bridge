@@ -99,6 +99,7 @@ export function normalizeBalance(balance: ScriptBalance): UsageBalance {
   return {
     id: balance.id,
     label: balance.label,
+    ...(balance.shortLabel !== undefined ? { shortLabel: balance.shortLabel } : {}),
     ...(balance.used !== undefined ? { used: balance.used } : {}),
     ...(balance.remaining !== undefined ? { remaining: balance.remaining } : {}),
     ...(balance.limit !== undefined ? { limit: balance.limit } : {}),

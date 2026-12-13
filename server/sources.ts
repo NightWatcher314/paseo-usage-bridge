@@ -58,7 +58,33 @@ export const BUILTIN_ICON_PRESETS: Readonly<Record<string, string>> = {
   script: "assets/icons/terminal.svg",
 };
 
+// All cards from one script share one execution and therefore one refresh policy.
+export const refreshPolicies = {
+  local: { cacheTtlMs: 60_000 },
+  api: { cacheTtlMs: 300_000 },
+  limited: { cacheTtlMs: 900_000 },
+  manual: { refresh: "manual" },
+} as const;
+export type RefreshPolicy = keyof typeof refreshPolicies;
+
+function parseRefreshPolicy(header: string): RefreshPolicy {
+  for (const line of header.split(/\r?\n/).slice(0, MAX_HEADER_LINES)) {
+    const match = line.match(/^\s*(?:#|\/\/)\s*@(?:usage-bridge-)?refresh\s*:\s*(.*)$/i);
+    if (!match) continue;
+    const value = match[1].trim().toLowerCase();
+    if (value === "local" || value === "api" || value === "limited") return value;
+    // A misspelled manual policy must never enable automatic paid requests.
+    return "manual";
+  }
+  return "api";
+}
+
+export function scriptRefreshPolicy(filePath: string): RefreshPolicy {
+  return parseRefreshPolicy(readHeaderTextSync(filePath));
+}
+
 export interface ScriptSourceSpec {
+  policy: RefreshPolicy;
   /** Paseo UsageSourceRegistration.id */
   sourceId: string;
   /** Script filename inside scriptsDir */
@@ -262,6 +288,7 @@ export function parseScriptSourceSpecs(
   options?: { scriptsDir?: string; pluginRootDir?: string | null },
 ): ScriptSourceSpec[] {
   const lines = headerText.split(/\r?\n/).slice(0, MAX_HEADER_LINES);
+  const policy = parseRefreshPolicy(headerText);
   const stemSlug = slugifyId(scriptStem(scriptName));
   const iconCtx: IconResolveContext = {
     scriptName,
@@ -303,6 +330,7 @@ export function parseScriptSourceSpecs(
 
   if (multiSources.length > 0) {
     return multiSources.map((src) => ({
+      policy,
       sourceId: `ub-${stemSlug}-${slugifyId(src.key)}`,
       scriptName,
       matchSource: src.key,
@@ -313,6 +341,7 @@ export function parseScriptSourceSpecs(
 
   return [
     {
+      policy,
       sourceId: `ub-${stemSlug}`,
       scriptName,
       matchSource: null,

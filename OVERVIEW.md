@@ -8,7 +8,7 @@ When Paseo queries usage, Usage Bridge runs each script with a bounded timeout, 
 
 ## Setup
 
-Requires Paseo 0.16.0 or later with host Usage enabled. No separate cloud account or external package installation is required by the plugin itself; each script uses whatever runtimes and credentials it needs on the daemon host.
+Requires Paseo 0.19.0 or later with host Usage enabled. No separate cloud account or external package installation is required by the plugin itself; each script uses whatever runtimes and credentials it needs on the daemon host.
 
 Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one or more executable scripts (`chmod +x`), and open Settings > Plugins > Usage Bridge (or search for "Usage Bridge settings" in the Command Center) to adjust the folder path, timeout, cache TTL, or test script output immediately. Ready-to-use templates for Bash, Node.js, Python, multi-source gateways, RoamAI, and NewAPI subscription plans are included in the repository's `examples/` folder and documented in the README.
 
@@ -24,7 +24,7 @@ Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one
 
 Usage Bridge runs on the daemon host with the daemon user's permissions. It reads the first 4 KiB of scripts in the configured folder at startup to parse optional header comments, executes those scripts directly via child processes without a shell, and validates any referenced local `.svg` icons before staging copies into `.custom-icons/` inside the plugin directory. Keep the scripts directory writable only by trusted users, and store API tokens in environment variables or `0600` dotfiles read by your scripts rather than in account keys. The plugin itself makes no network requests, installs no external software, and stores only its host-scoped settings through Paseo's plugin settings API.
 
-Limitations: Usage Bridge provides read-only quota display and script diagnostics; it does not throttle, block, or reroute agent requests. Paseo enforces a 20-second deadline per usage fetch and caches host-wide usage reports for 5 minutes unless refreshed explicitly.
+Limitations: Usage Bridge provides read-only quota display and script diagnostics; it does not throttle, block, or reroute agent requests. Paseo enforces a 20-second deadline per usage fetch and skips automatic queries for scripts marked `# @refresh: manual`. Paseo 0.21+ supports native cache lifetimes of 1 minute for `local`, 5 minutes for `api` (default) and 15 minutes for `limited`.
 
 ## More Paseo plugins
 

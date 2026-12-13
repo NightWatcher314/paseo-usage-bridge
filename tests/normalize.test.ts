@@ -29,7 +29,7 @@ test("parseScriptStdout parses single-account shorthand and computes complementa
       { id: "7d", label: "7-day", shortLabel: "7d", remainingPct: 10, durationSeconds: 604800 },
       { id: "burst", label: "Burst", remainingPct: 3 },
     ],
-    balances: [{ id: "usd", label: "Balance", remaining: 42.5, unit: "usd" }],
+    balances: [{ id: "usd", label: "Balance", shortLabel: "$", remaining: 42.5, unit: "usd" }],
   });
 
   const items = parseScriptStdout("my-relay.sh", stdout);
@@ -52,6 +52,7 @@ test("parseScriptStdout parses single-account shorthand and computes complementa
     assert.equal(item.report.windows[2].usedPct, 97);
     assert.equal(item.report.windows[2].tone, "danger");
 
+    assert.equal(item.report.balances?.[0].shortLabel, "$");
     assert.equal(item.report.balances?.[0].remaining, 42.5);
     assert.equal(item.report.balances?.[0].tone, "ok");
   }

@@ -7,7 +7,7 @@ import {
   type UsageBridgeSettingsValues,
 } from "./shared/settings";
 import { UsageBridgeRunner, resolveScriptsDir } from "./server/runner";
-import { discoverScriptSourcesSync } from "./server/sources";
+import { discoverScriptSourcesSync, refreshPolicies, type RefreshPolicy } from "./server/sources";
 
 export default function contribute(server: PluginServerContext) {
   const settingsHandle = server.registerSettings(usageBridgeSettings);
@@ -48,10 +48,13 @@ export default function contribute(server: PluginServerContext) {
       id: spec.sourceId,
       label: spec.label,
       icon: spec.icon,
+      ...refreshPolicies[spec.policy],
       input: usageAccountInputSchema,
       async discover(scope) {
         const settings = await readSettings();
+        if (resolveScriptsDir(settings.scriptsDir) !== startupDir) return [];
         return runner.discover(scope, settings, {
+          policy: spec.policy,
           onlyScript: spec.scriptName,
           matchSource: spec.matchSource,
         });
@@ -59,30 +62,32 @@ export default function contribute(server: PluginServerContext) {
       async fetch(rawInput) {
         const input = usageAccountInputSchema.parse(rawInput);
         const settings = await readSettings();
-        return runner.fetch(input, settings);
+        return runner.fetch(input, settings, spec.policy, spec.matchSource);
       },
     });
   }
 
-  // Fallback source picks up scripts dropped after plugin startup (or in a custom scriptsDir)
-  // immediately without requiring a reload. Reloading promotes them to their own card titles.
-  server.registerUsageSource({
-    id: "usage-bridge",
-    label: "Usage Bridge",
-    icon: "assets/icon.svg",
-    input: usageAccountInputSchema,
-    async discover(scope) {
-      const settings = await readSettings();
-      const activeDir = resolveScriptsDir(settings.scriptsDir);
-      const excludeScripts = activeDir === startupDir ? registeredScripts : undefined;
-      return runner.discover(scope, settings, { excludeScripts });
-    },
-    async fetch(rawInput) {
-      const input = usageAccountInputSchema.parse(rawInput);
-      const settings = await readSettings();
-      return runner.fetch(input, settings);
-    },
-  });
+  // New files and custom directories need separate fallback registrations too.
+  // Never send a paid script through an automatic source, even before reload.
+  for (const policy of Object.keys(refreshPolicies) as RefreshPolicy[]) {
+    server.registerUsageSource({
+      id: policy === "api" ? "usage-bridge" : `usage-bridge-${policy}`,
+      label: "Usage Bridge",
+      icon: "assets/icon.svg",
+      ...refreshPolicies[policy],
+      input: usageAccountInputSchema,
+      async discover(scope) {
+        const settings = await readSettings();
+        const excludeScripts = resolveScriptsDir(settings.scriptsDir) === startupDir
+          ? registeredScripts : undefined;
+        return runner.discover(scope, settings, { policy, excludeScripts });
+      },
+      async fetch(rawInput) {
+        const input = usageAccountInputSchema.parse(rawInput);
+        return runner.fetch(input, await readSettings(), policy);
+      },
+    });
+  }
 
   server.handle(inspectScriptsRpc, async ({ forceRefresh }) => {
     const settings = await readSettings();

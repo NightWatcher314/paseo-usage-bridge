@@ -26,6 +26,8 @@ import {
 
 type ReadySettings = Extract<SettingsState<typeof usageBridgeSettings.schema>, { status: "ready" }>;
 
+const policyLabels = { local: "1 min", api: "5 min", limited: "15 min", manual: "Manual" };
+
 interface InspectResult {
   enabled: boolean;
   scriptsDir: string;
@@ -34,6 +36,7 @@ interface InspectResult {
   scripts: Array<{
     name: string;
     ok: boolean;
+    policy: keyof typeof policyLabels;
     durationMs: number;
     accountCount: number;
     usedFallback: boolean;
@@ -290,13 +293,15 @@ function SettingsControls({
           {inspectData?.scripts.map((script) => (
             <SettingsRow
               key={script.name}
-              label={script.name}
+              label={`${script.name} · ${policyLabels[script.policy]}`}
               hint={
-                script.ok
-                  ? `OK · ${script.accountCount} account(s) · ${script.durationMs}ms`
-                  : script.usedFallback
-                    ? `Fallback snapshot · ${script.durationMs}ms`
-                    : `Failed · ${script.durationMs}ms`
+                script.policy === "manual"
+                  ? "Refresh in Usage · skipped by Test scripts"
+                  : script.ok
+                    ? `OK · ${script.accountCount} account(s) · ${script.durationMs}ms`
+                    : script.usedFallback
+                      ? `Fallback snapshot · ${script.durationMs}ms`
+                      : `Failed · ${script.durationMs}ms`
               }
               error={script.error ?? undefined}
             >

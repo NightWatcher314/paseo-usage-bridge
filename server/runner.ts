@@ -9,14 +9,20 @@ import {
   buildFallbackAccount,
   buildScriptErrorAccount,
   parseScriptStdout,
+  sanitizeAccountKey,
   summarizeReport,
   type NormalizedAccount,
 } from "./normalize";
+import {
+  humanizeScriptName,
+  refreshPolicies,
+  scriptRefreshPolicy,
+  shouldSkipScriptFilename,
+  type RefreshPolicy,
+} from "./sources";
 
 const MAX_STDOUT_BYTES = 2 * 1024 * 1024;
 const MAX_CONCURRENCY = 6;
-
-const IGNORED_SUFFIXES = [".disabled", ".bak", ".tmp", ".md", ".txt", ".json", ".yaml", ".yml", ".env", ".svg", "~"];
 
 export interface ScriptFile {
   name: string;
@@ -49,13 +55,6 @@ export function resolveScriptsDir(rawDir: string): string {
   return path.resolve(trimmed);
 }
 
-function shouldSkipFilename(name: string): boolean {
-  if (!name || name.startsWith(".")) return true;
-  const lower = name.toLowerCase();
-  if (lower.startsWith("readme")) return true;
-  return IGNORED_SUFFIXES.some((suffix) => lower.endsWith(suffix));
-}
-
 export async function listExecutableScripts(
   scriptsDir: string,
 ): Promise<{ dirExists: boolean; scripts: ScriptFile[] }> {
@@ -74,7 +73,7 @@ export async function listExecutableScripts(
 
   const scripts: ScriptFile[] = [];
   for (const name of entries) {
-    if (shouldSkipFilename(name)) continue;
+    if (shouldSkipScriptFilename(name)) continue;
     const fullPath = path.join(scriptsDir, name);
     try {
       const info = await stat(fullPath);
@@ -180,12 +179,16 @@ export class UsageBridgeRunner {
     settings: UsageBridgeSettingsValues,
     scopeKind: "global" | "session",
     forceRefresh: boolean,
+    discoveryTtlMs?: number,
   ): Promise<ScriptExecutionRecord> {
     const key = this.cacheKey(scriptsDir, script.name);
-    const ttlMs = settings.batchCacheSeconds * 1000;
-
-    if (!forceRefresh && ttlMs > 0) {
+    if (!forceRefresh) {
       const cached = this.batchCache.get(key);
+      // Paseo caches fetch results, but can rediscover accounts much more often.
+      // Reuse successful discovery until the source expires. Fetch keeps its short batch cache.
+      const ttlMs = cached?.ok && cached.accounts.length && discoveryTtlMs
+        ? discoveryTtlMs
+        : settings.batchCacheSeconds * 1000;
       if (cached && Date.now() - cached.executedAtMs < ttlMs) {
         return cached;
       }
@@ -288,6 +291,7 @@ export class UsageBridgeRunner {
     scope: UsageScope,
     settings: UsageBridgeSettingsValues,
     filter?: {
+      policy?: RefreshPolicy;
       onlyScript?: string;
       matchSource?: string | null;
       excludeScripts?: ReadonlySet<string>;
@@ -310,15 +314,26 @@ export class UsageBridgeRunner {
       if (filter?.excludeScripts?.has(script.name)) {
         return false;
       }
-      return true;
+      return scriptRefreshPolicy(script.path) === (filter?.policy ?? "api");
     });
 
     if (targetScripts.length === 0) {
       return [];
     }
 
+    const policy = filter?.policy ?? "api";
+    if (policy === "manual") {
+      // Discovery is automatic even on manual sources. Use a stable card identity
+      // without running the script to learn the account name.
+      if (scope.kind !== "global") return [];
+      return targetScripts.map(({ name }) => {
+        const key = sanitizeAccountKey(name);
+        return { key, label: humanizeScriptName(name), input: { script: name, key } };
+      });
+    }
+
     const records = await mapWithConcurrency(targetScripts, MAX_CONCURRENCY, (script) =>
-      this.runOne(scriptsDir, script, settings, scope.kind, false),
+      this.runOne(scriptsDir, script, settings, scope.kind, false, refreshPolicies[policy].cacheTtlMs),
     );
 
     const accounts: UsageAccount[] = [];
@@ -348,6 +363,8 @@ export class UsageBridgeRunner {
   async fetch(
     input: { script: string; key: string },
     settings: UsageBridgeSettingsValues,
+    policy: RefreshPolicy = "api",
+    matchSource?: string | null,
   ): Promise<UsageReport> {
     if (!settings.enabled) {
       return {
@@ -373,7 +390,15 @@ export class UsageBridgeRunner {
       };
     }
 
+    if (scriptRefreshPolicy(script.path) !== policy) {
+      return { status: "error", error: "Refresh policy changed. Reload Usage Bridge." };
+    }
     const record = await this.runOne(scriptsDir, script, settings, "global", false);
+    if (policy === "manual") {
+      const accounts = record.accounts.filter((item) => !matchSource || item.sourceKey === matchSource);
+      if (accounts.length === 1) return accounts[0].report;
+      return { status: "error", error: record.error ?? "Manual refresh requires one account per card. Use @source for multiple accounts and reload Usage Bridge." };
+    }
     const matched = record.accounts.find((item) => item.account.key === input.key);
     if (matched) {
       return matched.report;
@@ -406,24 +431,33 @@ export class UsageBridgeRunner {
       };
     }
 
-    const records = await mapWithConcurrency(scripts, MAX_CONCURRENCY, (script) =>
-      this.runOne(scriptsDir, script, settings, "global", forceRefresh),
-    );
-
-    const scriptViews = records.map((record) => ({
-      name: record.scriptName,
-      ok: record.ok,
-      durationMs: record.durationMs,
-      accountCount: record.accounts.length,
-      usedFallback: record.usedFallback,
-      error: record.error,
-      accounts: record.accounts.map((item) => ({
-        key: item.account.key,
-        label: item.account.label ?? item.account.key,
-        status: item.report.status,
-        summary: summarizeReport(item.report),
-      })),
-    }));
+    const scriptViews = await mapWithConcurrency(scripts, MAX_CONCURRENCY, async (script) => {
+      const policy = scriptRefreshPolicy(script.path);
+      if (policy === "manual") {
+        return {
+          name: script.name, policy, ok: true, durationMs: 0, accountCount: 0,
+          usedFallback: false, error: null, accounts: [],
+        };
+      }
+      const record = await this.runOne(
+        scriptsDir, script, settings, "global", forceRefresh, refreshPolicies[policy].cacheTtlMs,
+      );
+      return {
+        name: record.scriptName,
+        policy,
+        ok: record.ok,
+        durationMs: record.durationMs,
+        accountCount: record.accounts.length,
+        usedFallback: record.usedFallback,
+        error: record.error,
+        accounts: record.accounts.map((item) => ({
+          key: item.account.key,
+          label: item.account.label ?? item.account.key,
+          status: item.report.status,
+          summary: summarizeReport(item.report),
+        })),
+      };
+    });
 
     return {
       enabled: settings.enabled,

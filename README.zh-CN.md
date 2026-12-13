@@ -27,7 +27,7 @@ Paseo 原生的「使用情况（Usage）」面板已经做好了进度条、重
 - **单账号 & 多账号池通吃**：一个脚本既可以只返回单个账号，也可以返回 `accounts[]` 数组，一次 HTTP 请求同时渲染多张账号卡片。
 - **零重复请求**：内置短时批次缓存，多账号与多来源卡片共享同一次脚本执行，不重复打上游接口。
 - **上游波动容错**：可选在上游偶发 500/超时时保留上次成功快照，并附带过期警告标签。
-- **原生设置与实时测试面板**：在 **设置 → 插件 → Usage Bridge** 里直接修改目录、超时、缓存时长，并一键点击 **Test scripts** 检查所有脚本耗时、输出摘要与报错。
+- **原生设置与实时测试面板**：在 **设置 → 插件 → Usage Bridge** 里直接修改目录、超时、缓存时长，并一键点击 **Test scripts** 检查自动刷新脚本耗时、输出摘要与报错。
 - **安全与隐私优先**：凭据由脚本自行读取环境变量或 `0600` 隐藏文件（扫描器自动跳过 `.` 开头文件）；账号 `key` 自动脱敏清洗，不暴露邮箱和密钥。
 
 ---
@@ -50,7 +50,7 @@ paseo plugin add git:NightWatcher314/paseo-usage-bridge
 
 打开 **设置 → 插件 → 插件来源**，输入 `nightwatcher314/usage-bridge`（或 `https://github.com/NightWatcher314/paseo-usage-bridge`），点击 **安装插件**。
 
-> **前置条件**：需要 Paseo **0.16.0+**，并在目标 Host 开启 **使用情况（Usage）**（**设置 → 你的 Host → Usage**）。
+> **前置条件**：需要 Paseo **0.19.0+**，并在目标 Host 开启 **使用情况（Usage）**（**设置 → 你的 Host → Usage**）。
 
 ---
 
@@ -177,6 +177,21 @@ Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持
 - **同名自动匹配**：不写 `@icon:` 时，在脚本旁边放一个同名 `<脚本名>.svg`（如 `my-relay.svg` 对应 `my-relay.sh`）即自动使用；
 - **安全校验**：自定义 SVG 须符合 Paseo 校验规则（单个 `<svg>`、≤ 64 KiB、不含 `<script>`/`<style>`/`<foreignObject>`/`on*=`/`javascript:`/外部 `href`），校验通过后会自动安全暂存到插件内 `.custom-icons/`，不合规时自动回退默认图标。
 
+### 刷新策略
+
+在脚本开头 40 行、4096 字节内任选一条指令，修改后运行 `paseo plugin reload usage-bridge`。同一脚本生成的卡片共用策略。Paseo 0.21 起按下表缓存成功的查询，实际请求时间由宿主调度。
+
+| 脚本头部 | 适用场景 | 缓存时间 |
+| --- | --- | --- |
+| `# @refresh: local` | 本地 Token 统计 | 1 分钟 |
+| `# @refresh: api` 或省略 | 普通额度 API | 5 分钟 |
+| `# @refresh: limited` | 容易限流的接口 | 15 分钟 |
+| `# @refresh: manual` | 按次收费的接口 | 只在用量面板或 CLI 主动刷新时查询 |
+
+JavaScript 可用 `//` 注释。未知值按手动处理。短期批次缓存仍在多张卡片间复用查询结果。Paseo 0.19–0.20 的自动缓存时长由宿主决定。
+
+手动来源按文件名在主机用量页显示，发现账号、打开设置和 **Test scripts** 都跳过执行。每张卡片返回一个账号。多个账号可放在启动目录并按账号声明 `@source` 后重新加载。全局刷新用量也会触发手动查询。
+
 > 新增或修改 `@name` / `@icon` / `@source` 后，执行一次 `paseo plugin reload usage-bridge` 即可更新标题与图标。
 
 ---
@@ -212,7 +227,7 @@ Usage Bridge 会自动读取每个脚本前 40 行的注释指令（同时支持
 | `status` | 否 | `"available"`（默认）、`"unavailable"`（配合 `problem`）或 `"error"`（配合 `error`） |
 | `observedAt` | 否 | ISO-8601 采样时间 |
 | `windows` | 否 | 周期配额进度条数组：`id`、`label`、`shortLabel`、`usedPct` 或 `remainingPct`（二选一自动补全另一半与状态色）、`durationSeconds`（如 5h=`18000`，7d=`604800`，用于耗尽预测）、`resetsAt`、`summary: true`（默认 pin） |
-| `balances` | 否 | 余额数组：`id`、`label`、`unit`（`"usd"` / `"credits"` / `"requests"` / `"tokens"`）、`remaining`、`used`、`limit` |
+| `balances` | 否 | 余额数组：`id`、`label`、`shortLabel`（窄屏简称）、`unit`（`"usd"` / `"credits"` / `"requests"` / `"tokens"`）、`remaining`、`used`、`limit` |
 | `details` | 否 | 底部明细行数组：`{ id, label, value, tone? }`（手机窄屏建议 `label` 简短，如 `Status`、`Servers`、`Latency`、`Spend`） |
 
 ---
