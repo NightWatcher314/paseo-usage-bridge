@@ -4,7 +4,7 @@ Usage Bridge connects local executable scripts to Paseo's native Usage view so y
 
 Usage Bridge scans a configured directory (default `~/.config/paseo-usage-scripts`) for executable files and creates a dedicated card title and icon in Paseo Usage for each script. You can customize titles and icons with optional `# @name:`, `# @icon:`, or multi-title `# @source:` comments at the top of a script, choose from 10 built-in icon presets, or place a local `.svg` icon beside your script. Newly added scripts also appear right away under a fallback source and take on their own card titles after reloading the plugin. Hidden dotfiles, documentation files, `.svg` icons, and files ending in `.disabled` or `.env` are skipped.
 
-When Paseo queries usage, Usage Bridge runs each script with a bounded timeout, validates its JSON output, and turns windows, balances, and details into native Paseo usage cards. One script can return either a single account or an `accounts` array so one request populates multiple cards. A short in-memory batch cache avoids running the same script twice during multi-account fetches, and an optional fallback keeps the last successful reading with a stale notice when an upstream endpoint fails transiently.
+When Paseo queries usage, Usage Bridge runs eligible scripts with a bounded timeout, validates its JSON output, and turns windows, balances, and details into native Paseo usage cards. One script can return either a single account or an `accounts` array so one request populates multiple cards. A short in-memory batch cache avoids running the same script twice during multi-account fetches, and an optional fallback keeps the last successful reading with a stale notice when an upstream endpoint fails transiently.
 
 ## Setup
 
@@ -16,13 +16,13 @@ Create the scripts folder (default `~/.config/paseo-usage-scripts`), drop in one
 
 - Configure the scripts directory (supports `~` expansion), per-script execution timeout (2 to 19 seconds), and batch cache TTL (0 to 300 seconds) from Settings > Plugins > Usage Bridge.
 - Enable or disable the bridge, keep cached readings on transient failures, and choose whether failing scripts without a cached snapshot appear as error cards.
-- Test all discovered scripts on demand directly inside Settings to view execution latency, parsed account summaries, and stderr messages.
+- Test automatic sources in Settings to see execution time, account summaries and errors. Manual sources run only on explicit Usage refresh, including a global refresh.
 - Customize card titles and icons per script or per account group using 10 built-in icon presets or validated local `.svg` files.
 - Automatically sanitize account keys to Paseo's identifier rules, compute complementary used/remaining percentages, and show accounts with a matching `provider` field in per-agent usage popovers.
 
 ## Data access and limits
 
-Usage Bridge runs on the daemon host with the daemon user's permissions. It reads the first 4 KiB of scripts in the configured folder at startup to parse optional header comments, executes those scripts directly via child processes without a shell, and validates any referenced local `.svg` icons before staging copies into `.custom-icons/` inside the plugin directory. Keep the scripts directory writable only by trusted users, and store API tokens in environment variables or `0600` dotfiles read by your scripts rather than in account keys. The plugin itself makes no network requests, installs no external software, and stores only its host-scoped settings through Paseo's plugin settings API.
+Usage Bridge runs on the daemon host with the daemon user's permissions. It reads the first 4 KiB of scripts in the configured folder at startup and during use to read header directives, executes those scripts directly via child processes without a shell, and validates any referenced local `.svg` icons before staging copies into `.custom-icons/` inside the plugin directory. Keep the scripts directory writable only by trusted users, and store API tokens in environment variables or `0600` dotfiles read by your scripts rather than in account keys. The plugin itself makes no network requests, installs no external software, and stores only its host-scoped settings through Paseo's plugin settings API.
 
 Limitations: Usage Bridge provides read-only quota display and script diagnostics; it does not throttle, block, or reroute agent requests. Paseo enforces a 20-second deadline per usage fetch and skips automatic queries for scripts marked `# @refresh: manual`. Paseo 0.21+ supports native cache lifetimes of 1 minute for `local`, 5 minutes for `api` (default) and 15 minutes for `limited`.
 
